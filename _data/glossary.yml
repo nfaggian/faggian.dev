@@ -487,3 +487,29 @@
   sources:
     - title: "Correlated Errors in Large Language Models (Kim et al., 2025)"
       url: https://arxiv.org/abs/2506.07962
+
+- id: explainability
+  term: Explainability
+  aka: [explainable AI, XAI]
+  definition: Being able to give the people affected by a decision reasons for it that they can understand and that are true to how it was made. For an agent, that starts with a log of what it saw, which rule it used and how often it's right on similar cases.
+  sources:
+    - title: "Four Principles of Explainable Artificial Intelligence, NISTIR 8312 (Phillips et al., 2021)"
+      url: https://doi.org/10.6028/NIST.IR.8312
+
+- id: interpretability
+  term: Interpretability
+  aka: [mechanistic interpretability]
+  definition: Here, looking inside a model to work out how it gets from an input to an output. It studies the model itself, where explainability in these posts is about explaining one decision to the people it affects. Other writers use the two words differently, or for the same thing.
+  sources:
+    - title: "On the Biology of a Large Language Model (Lindsey et al., 2025)"
+      url: https://transformer-circuits.pub/2025/attribution-graphs/biology.html
+
+- id: faithfulness
+  term: Faithful explanation
+  aka: [faithfulness, unfaithful explanation]
+  definition: An explanation that matches how the answer was really reached. An explanation can sound convincing and still not be faithful, so how good it sounds tells you little about whether it's true.
+  sources:
+    - title: "Towards Faithfully Interpretable NLP Systems (Jacovi and Goldberg, 2020)"
+      url: https://arxiv.org/abs/2004.03685
+    - title: "Language Models Don't Always Say What They Think (Turpin et al., 2023)"
+      url: https://arxiv.org/abs/2305.04388

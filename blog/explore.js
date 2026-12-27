@@ -406,6 +406,69 @@
       [stage,cut,drift,held]=keep;V.style.minHeight=a+'px';S.style.minHeight=c+'px';S.dataset.t='';talk();paint();};
   };
 
+  // 11. The claim: an agent rejects a dinner. Which parts of the log let the manager say why?
+  make.claim=el=>{
+    const on={saw:false,rule:false,rec:false};let five=false;
+    const rows=[['saw','What the agent saw'],['rule','Which rule it used'],['rec','How often it\'s right on claims like this']];
+    el.innerHTML=head('Can the manager say why?','An agent has rejected a $400 dinner. Turn on each part of the log and see what the manager can say. Then change how many people were really there.')+
+      `<div class="cl-ask"><p class="cl-cap">How many people were at the dinner?</p><div class="ex-chips ex-chips-sm" role="group" aria-label="How many people were at the dinner"><button type="button" data-n="2">Two, as the form says</button><button type="button" data-n="5">Five, the form is wrong</button></div></div>`+
+      `<div class="cl-log"><div class="cl-top"><span>Dinner claim, $400</span><b>Rejected</b></div>`+
+      rows.map(([k,t])=>`<div class="cl-row" data-r="${k}"><button type="button" role="switch" aria-checked="false" data-k="${k}"><span>${t}</span><i aria-hidden="true"></i></button><div class="cl-in"></div></div>`).join('')+`</div>`+
+      `<div class="cl-chat"><p class="cl-cap">Later that day</p><p class="cl-b cl-them">Why was my dinner rejected?</p><p class="cl-b cl-me"></p><p class="cl-cap cl-who">The manager</p></div><p class="ex-say"></p>`;
+    const paper=(t,ls)=>`<div class="cl-paper"><small>${t}</small>${ls.map(([a,b,c])=>`<p${c?` class="${c}"`:''}><span>${a}</span><b>${b}</b></p>`).join('')}</div>`;
+    const draw=()=>{const {saw,rule,rec}=on,n=five?5:2;
+      const body={
+        saw:`<div class="cl-papers">${paper('Claim form',[['Meal','Dinner'],['People','2','used']])}${paper('Receipt',[['Mains',String(n),five?'odd':''],['Desserts',String(n)],['Drinks','yes'],['Total','$400','used']])}</div><p class="cl-took"><span class="cl-key"></span>What it took: the total from the receipt, and the number of people from the form.</p>`,
+        rule:`<p>Meals: up to <b>$100 a person</b>.</p>${saw?`<p class="cl-sum">$400 for 2 people is $200 each, so it's over.</p>`:`<p class="cl-sum">It doesn't say how this dinner broke it.</p>`}`,
+        rec:`<div class="cl-dots" role="img" aria-label="36 right and 14 wrong out of 50">${Array.from({length:50},(_,i)=>`<i class="${i<36?'':'no'}"></i>`).join('')}</div><p>It said it was 90% sure. When it's said that about big dinners, it's been right on <b>36 of the 50</b> that people checked.</p>`};
+      for(const [k] of rows){const r=$(el,`[data-r=${k}]`);r.classList.toggle('on',on[k]);$(r,'button').setAttribute('aria-checked',String(on[k]));$(r,'.cl-in').innerHTML=on[k]?body[k]:'<p class="cl-none">Not in the log</p>';}
+      for(const b of el.querySelectorAll('.cl-ask button'))b.setAttribute('aria-pressed',String((b.dataset.n==='5')===five));
+      let me,v;
+      if(saw&&rule){me=five?'That was a mistake, sorry. It went by your form, which says two people, but the receipt has five mains. That\'s $80 each and the limit is $100, so I\'ll approve it. Can you fix the form?'
+          :'The limit is $100 a person. Your form says two people and the receipt has two mains, so it\'s $200 each.';
+        v=five?'<b>Yes.</b> And they can see that the agent got it wrong.':'<b>Yes.</b> They can say why, and point to the receipt and the rule.';}
+      else if(saw){me=five?'It read your form as $400 for two people. The receipt has five mains, so I think it got that wrong, but I can\'t see what the limit was.'
+          :'It read it as $400 for two people, and the receipt has two mains. I can\'t see which rule that broke.';v='<b>Partly.</b> They know what it looked at, but not why that was a problem.';}
+      else if(rule){me='It says the limit is $100 a person. I can\'t see how it worked yours out.';v='<b>Partly.</b> They know the rule, but not how this dinner broke it.';}
+      else if(rec){me='I don\'t know, sorry. It\'s right about 7 times in 10 on dinners like this.';v='<b>No.</b> A track record isn\'t a reason for this one.';}
+      else {me='I don\'t know, sorry. The agent said no.';v='<b>No.</b> All they know is that it was rejected.';}
+      $(el,'.cl-me').textContent=me;
+      const a=saw?(five?'The form and the receipt don\'t match, and that only shows up because the log kept both.':'The form and the receipt match, so the agent read the claim correctly.')
+        :'Try changing how many people were there. Nothing in the log changes, so the manager can\'t tell a fair rejection from a wrong one.';
+      const c=rec?'The record tells them how much to trust the agent on the next one. When it\'s this sure about a big dinner, it\'s still wrong 14 times in 50, so a person should probably be checking those.'
+        :saw&&rule?'They still can\'t tell whether this agent is usually right on dinners like this. Turn on the last part to see.':'';
+      say(el,v,`${a} ${c} <span class="ex-note">The claim, the limit and the record are all made up.</span>`);};
+    el.addEventListener('click',e=>{const s=e.target.closest('[data-k]'),n=e.target.closest('[data-n]');
+      if(s)on[s.dataset.k]=!on[s.dataset.k];else if(n)five=n.dataset.n==='5';else return;draw();});
+    return draw;
+  };
+
+  // 12. The track record: what the agent says next to how often it's been right, for each kind of claim
+  make.record=el=>{
+    const kinds=[['lunch','Everyday lunches',[30,33,35,37,40,43,45,47]],['dinner','Big dinners',[26,27,29,31,32,34,36,37]],['trip','Overseas trips',null]];
+    let cur=0;
+    el.innerHTML=head('When it says it\'s sure, is it right?','Pick a kind of claim, then move how sure the agent says it is. The record is what happened when people checked.')+
+      `<div class="ex-chips ex-chips-sm" role="group" aria-label="Kind of claim">`+kinds.map((k,i)=>`<button type="button" data-i="${i}">${k[1]}</button>`).join('')+`</div>`+
+      slider('rc-s','The agent says it\'s',60,95,5,90)+`<div class="ex-viz"></div>`+
+      legend([['k-hit','Right'],['k-miss','Wrong'],['k-ok','Not checked yet']])+`<p class="ex-say"></p>`;
+    const draw=()=>{
+      const s=+$(el,'#rc-s').value,[id,name,tab]=kinds[cur],n=tab?50:3,k=tab?tab[(s-60)/5]:3,p=Math.round(100*k/n);
+      $(el,'#rc-s-o').textContent=s+'% sure';
+      for(const b of el.querySelectorAll('button[data-i]'))b.setAttribute('aria-pressed',String(+b.dataset.i===cur));
+      const w=width(el),l=2,pw=w-4,c=pw/50,x=l+pw*s/100;
+      let g=T(l,14,'What it says','ex-tl')+T(w-2,14,s+'%','ex-tv','end')+`<rect class="rc-bg" x="${l}" y="22" width="${pw}" height="20" rx="5"/><rect class="rc-says" x="${l}" y="22" width="${pw*s/100}" height="20" rx="5"/>`+
+        T(l,72,'The record','ex-tl')+T(w-2,72,tab?`${k} of ${n} right, ${p}%`:'3 checked','ex-tv','end');
+      for(let i=0;i<50;i++){const st=i<k?'k-hit':i<n?'k-miss':'k-ok',h=st==='k-miss'?18:26;g+=`<rect class="${st}" x="${(l+i*c+c*.14).toFixed(1)}" y="${80+(26-h)/2}" width="${(c*.72).toFixed(1)}" height="${h}" rx="1.5"/>`;}
+      g+=`<path class="rc-line" d="M${x} 18V50M${x} 78V112"/>`+T(Math.min(x,w-4),126,'where it should reach','ex-tn','end');
+      $(el,'.ex-viz').innerHTML=svg(w,132,g,tab?`It says ${s}% sure. The record shows ${k} right out of ${n} checked, ${p}%`:`It says ${s}% sure. Only 3 claims like this have been checked`);
+      if(!tab)say(el,`<b>Nobody knows yet.</b> Only 3 claims like this have been checked.`,'It got all 3 right, which sounds perfect. But an agent that\'s right half the time would still get 3 out of 3 about one time in eight. Until more are checked, these should go to a person.');
+      else if(id==='lunch')say(el,`<b>Yes, about.</b> When it says ${s}%, it's right on ${k} of 50.`,'For everyday lunches, what it says and what happens line up, so the number means something. You only know that because people checked.');
+      else say(el,`<b>No.</b> When it says ${s}%, it's right on ${k} of 50, which is ${p}%.`,'It\'s the same agent and it sounds just as sure, but it\'s wrong more often on big dinners. Go by the record when you decide <a href="/blog/when-should-an-agent-hand-over/">who gets the case</a>.');
+      $(el,'.ex-say').innerHTML+=' <span class="ex-note">Made-up numbers. For lunches and dinners, the record is the last 50 checked claims where the agent said it was that sure.</span>';};
+    el.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){cur=+b.dataset.i;draw();}});
+    el.addEventListener('input',draw);return draw;
+  };
+
   const boxes=[];
   for(const el of document.querySelectorAll('.ex[data-ex]')){const f=make[el.dataset.ex];if(!f)continue;
     try{const draw=f(el);draw();boxes.push([el,draw]);}catch(e){el.textContent='';}}

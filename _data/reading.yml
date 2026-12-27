@@ -336,3 +336,57 @@
   venue: ACL
   url: https://arxiv.org/abs/2402.00367
   note: Has several models probe each other to decide when one of them should hold back an answer.
+
+- id: phillips-2021-explainable
+  topic: explain
+  authors: Phillips et al.
+  year: 2021
+  title: "Four Principles of Explainable Artificial Intelligence"
+  venue: NIST
+  url: https://doi.org/10.6028/NIST.IR.8312
+  note: What an explanation should do, including being true to how the decision was made and knowing when the system is out of its depth. Also looks at how well people explain themselves.
+
+- id: chen-2025-cot-faithfulness
+  topic: explain
+  authors: Chen et al.
+  year: 2025
+  title: "Reasoning Models Don't Always Say What They Think"
+  venue: arXiv
+  url: https://arxiv.org/abs/2505.05410
+  note: Puts hints into questions, then checks whether the model's written reasoning admits to using them. Often it doesn't.
+
+- id: xiong-2024-uncertainty
+  topic: explain
+  authors: Xiong et al.
+  year: 2024
+  title: "Can LLMs Express Their Uncertainty? An Empirical Evaluation of Confidence Elicitation in LLMs"
+  venue: ICLR
+  url: https://arxiv.org/abs/2306.13063
+  note: Asks models how sure they are and compares that with how often they're right. They tend to be overconfident.
+
+- id: kaddour-2026-overconfidence
+  topic: explain
+  authors: Kaddour et al.
+  year: 2026
+  title: "Agentic Uncertainty Reveals Agentic Overconfidence"
+  venue: arXiv
+  url: https://arxiv.org/abs/2602.06948
+  note: Asks coding agents how likely a task is to succeed, before, during and after the work. The estimates mostly come out too high.
+
+- id: deshpande-2025-trail
+  topic: explain
+  authors: Deshpande et al.
+  year: 2025
+  title: "TRAIL: Trace Reasoning and Agentic Issue Localization"
+  venue: arXiv
+  url: https://arxiv.org/abs/2505.08638
+  note: 148 agent logs with the mistakes marked by people, and a test of whether models can find them. The best one scored 11%.
+
+- id: lindsey-2025-biology
+  topic: explain
+  authors: Lindsey et al.
+  year: 2025
+  title: "On the Biology of a Large Language Model"
+  venue: Transformer Circuits
+  url: https://transformer-circuits.pub/2025/attribution-graphs/biology.html
+  note: What looking inside a model can show today, with a frank section on what it can't.
