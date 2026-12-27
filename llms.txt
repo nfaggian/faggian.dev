@@ -7,7 +7,7 @@
 - Role: Head of Forward Deployed Engineering, Asia Pacific, in Google Cloud Consulting.
 - Focus: taking enterprise AI, including generative AI and AI agents, from pilot into production across Australia, Singapore, Japan, Korea, India and Greater China.
 - Scale: 200+ AI programs executed across Asia Pacific since 2021.
-- Background: PhD in computer vision (Monash University); brain-imaging research at the University of Melbourne; forecast verification for weather and bushfire services at the Bureau of Meteorology; 15+ years building AI systems.
+- Background: PhD in computer vision (Monash University); brain-imaging research at the University of Melbourne; forecast verification for weather and bushfire services at the Bureau of Meteorology; 22 years across research, forecasting and AI, counted from the start of the PhD, and at Google Cloud since 2018.
 - Location: Melbourne, Australia.
 - Views on this site are his own.
 
