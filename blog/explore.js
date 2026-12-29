@@ -33,7 +33,7 @@
   // 1. One number to trust: what each step passes on, and what it loses
   make.funnel=el=>{
     const st=[['Find','f',92],['Read','r',88],['Judge','j',80],['Report','p',96]];
-    el.innerHTML=head('How many of 100 real findings reach the person?','Each bar is a step in the pipeline. Drag a step\'s slider down and watch what it loses, and what reaches the end.')+
+    el.innerHTML=head('How many of 100 real findings reach the person?','Each bar is a step in the pipeline. Drag a step’s slider down and watch what it loses, and what reaches the end.')+
       `<div class="ex-funnel"><div class="ex-fbar"><span>Start</span><div class="ex-track"><i class="keep" style="width:100%"></i></div><b>100</b></div>`+
       st.map(([n,k,v])=>`<div class="ex-fbar" id="fb-${k}"></div>`+slider('fn-'+k,`${n} passes on`,40,100,1,v)).join('')+`</div>`+
       legend([['k-hit','Still in'],['k-ok','Lost at this step'],['k-miss','Lost at the worst step']])+`<p class="ex-say"></p>`;
@@ -45,7 +45,7 @@
         $(el,'#fb-'+k).innerHTML=`<span>${n}</span><div class="ex-track"><i class="keep" style="width:${after}%"></i><i class="${bad?'gone bad':'gone'}" style="width:${lost}%"></i></div><b>${after}</b><em class="${bad?'bad':''}">${lost?`−${lost}`:''}</em>`;}
       say(el,`<b>${alive}</b> of 100 reach the person relying on it.`,
         alive===100?'Nothing is lost anywhere. Real pipelines are never this kind.':
-        `${st.every(([n,k])=>+$(el,'#fn-'+k).value>=75)?'Each step on its own looks fine, but the losses multiply.':'Losses multiply, and a weak step makes it worse.'} The step losing the most is <b>${worst[0]}</b>, in red, so that's where to dig first. The one number people can trust is the ${alive}, not any single step.`);};
+        `${st.every(([n,k])=>+$(el,'#fn-'+k).value>=75)?'Each step on its own looks fine, but the losses multiply.':'Losses multiply, and a weak step makes it worse.'} The step losing the most is <b>${worst[0]}</b>, in red, so that’s where to dig first. The one number people can trust is the ${alive}, not any single step.`);};
     el.addEventListener('input',draw);return draw;
   };
 
@@ -70,7 +70,7 @@
       $(el,'.ex-viz').innerHTML=`<div class="ex-pair">${out}</div>`;
       const [a,b]=stats,ra=Math.round(a.acc*100),rb=Math.round(b.acc*100);
       say(el,ra>=rb?`Yes. The useless agent scores <b>${ra}%</b> accuracy, ${ra>rb?'more than':'the same as'} the one that works.`:`Not at this mix. With ${n} issues in 100, accuracy can tell them apart.`,
-        `Accuracy just counts right answers, so when issues are rare, saying "no" every time looks great. Skill, here Cohen's kappa scaled to 100, asks how much better than guessing each agent did: 0 is no better, 100 is perfect. ${ra>=rb?'It scores the useless agent at 0.':'Slide the issues down to 10 or fewer and watch accuracy stop working.'}`);};
+        `Accuracy just counts right answers, so when issues are rare, saying “no” every time looks great. Skill, here Cohen’s kappa scaled to 100, asks how much better than guessing each agent did: 0 is no better, 100 is perfect. ${ra>=rb?'It scores the useless agent at 0.':'Slide the issues down to 10 or fewer and watch accuracy stop working.'}`);};
     el.addEventListener('input',draw);return draw;
   };
 
@@ -95,7 +95,7 @@
         g+=`<g class="ex-tap" data-k="${k}"><circle class="ex-hit" cx="${cx}" cy="${cy}" r="22"/><circle class="${hit?'ex-dot-on':'ex-dot'}" cx="${cx}" cy="${cy}" r="${hit?10:6}"/>`+T(right?cx+15:cx-15,cy+4,name,hit?'ex-tl ex-acc':'ex-tn',right?'start':'end')+`</g>`;}
       $(el,'.ex-viz').innerHTML=svg(w,h,g,'Eight kinds of evaluation, from cheap lab checks to costly real use');
       for(const btn of el.querySelectorAll('.ex-chips button'))btn.setAttribute('aria-pressed',String(+btn.dataset.i===cur));
-      say(el,`"${qs[cur][1]}" <b>${qs[cur][3]}.</b>`,`${qs[cur][4]} <span class="ex-note">The map is my rough placement, not a measurement.</span>`);};
+      say(el,`“${qs[cur][1]}” <b>${qs[cur][3]}.</b>`,`${qs[cur][4]} <span class="ex-note">The map is my rough placement, not a measurement.</span>`);};
     el.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){cur=+b.dataset.i;draw();return;}
       const t=e.target.closest('[data-k]');if(t){const i=qs.findIndex(q=>q[2].includes(t.dataset.k));if(i>=0){cur=i;draw();}}});
     return draw;
@@ -120,7 +120,7 @@
         g+=`<line class="ex-stem" x1="${X(0)}" y1="${y}" x2="${X(v)}" y2="${y}"/><circle class="${c}" cx="${X(v)}" cy="${y}" r="5"/>`;});
       g+=T(l,h-6,'← new version worse','ex-tn')+T(w-8,h-6,'new version better →','ex-tn','end');
       $(el,'.ex-viz').innerHTML=svg(w,h,g,`${wins} of 20 tests had the new version ahead, ${clear} by more than noise`)+legend([['k-hit','Better by more than noise'],['k-fa','Looked better, but too close to call'],['k-gr','Looked worse']]);
-      say(el,d===0?`The new version looked better in <b>${wins} of 20</b> tests, and it isn't better at all.${clear?` ${clear===1?'The green one is':'The green ones are'} pure luck: about 1 test in 20 lands outside the band by chance, half of those on the better side.`:''}`:`The new version looked better in <b>${wins} of 20</b> tests, ${clear===0?'and none by more than noise.':clear===wins?'all of them by more than noise.':`and only <b>${clear}</b> by more than noise.`}`,
+      say(el,d===0?`The new version looked better in <b>${wins} of 20</b> tests, and it isn’t better at all.${clear?` ${clear===1?'The green one is':'The green ones are'} pure luck: about 1 test in 20 lands outside the band by chance, half of those on the better side.`:''}`:`The new version looked better in <b>${wins} of 20</b> tests, ${clear===0?'and none by more than noise.':clear===wins?'all of them by more than noise.':`and only <b>${clear}</b> by more than noise.`}`,
         `With ${n} cases, anything inside the shaded band, about ${fix(half)} points either side, is too close to call: with no real difference, results land there 19 times in 20. ${d>0?'The dashed line is the real improvement. ':''}Only gains outside the band are worth announcing. More cases, or comparing both versions on the same cases, narrows the band.`);};
     el.addEventListener('input',e=>{if(e.target.type==='range'){sim();draw();}});
     $(el,'.ex-btn').addEventListener('click',()=>{seed++;sim();draw();});
@@ -159,7 +159,7 @@
       $(el,'.ex-viz').innerHTML=svg(w,h,g,`Cut-off ${t}; cheapest cut-off ${b}`);
       const s=at(t,r),bs=at(b,r);
       $(el,'#cs-b').innerHTML=big('Missed',s.miss,'ex-bad')+big('False alarms',s.fa,'ex-warn')+big('Cost',`${s.cost}`,s.cost===bs.cost?'ex-acc':'');
-      say(el,s.cost===bs.cost?`You're at a cheapest cut-off for this person: <b>${t}</b>.`:`The cheapest cut-off for this person is about <b>${b}</b>. You're at ${t}.`,
+      say(el,s.cost===bs.cost?`You’re at a cheapest cut-off for this person: <b>${t}</b>.`:`The cheapest cut-off for this person is about <b>${b}</b>. You’re at ${t}.`,
         `Cost counts each false alarm as 1 and each miss as ${r}. Accuracy alone would put the cut-off near ${ac}. ${b<ac?`Because a miss costs ${r} times more here, the cheapest cut-off sits lower: flag more, miss less. Same agent, a different right answer for each person relying on it.`:r>1?'At this ratio the cheapest and the most accurate cut-off still agree. Make misses dearer still and they split.':'With both mistakes costing the same, cheapest and most accurate agree. Now make misses dearer.'}`);};
     el.addEventListener('input',draw);
     $(el,'.ex-btn').addEventListener('click',()=>{$(el,'#cs-t').value=best(+$(el,'#cs-r').value);draw();});
@@ -185,9 +185,9 @@
       g+=`<rect class="ex-col" x="${l}" y="${by}" width="${bw*(1-s)}" height="12" rx="3"/><rect class="ex-new" x="${l+bw*(1-s)}" y="${by}" width="${Math.max(0,bw*s)}" height="12" rx="3"/>`+
         T(l,h-6,`What people ask in month ${m}`,'ex-tn')+T(w-12,h-6,s?`${pct(s)} is new`:'all familiar','ex-tn','end');
       $(el,'.ex-viz').innerHTML=svg(w,h,g,`Month ${m}: golden set 89%, real work ${pct(lv)}`);
-      say(el,m===0?'On launch day, yes: both say <b>89%</b>.':`The golden set says <b>89%</b>. On real work it's <b>${pct(lv)}</b>${gap>0?`, a gap of ${gap} points`:''}.`,
+      say(el,m===0?'On launch day, yes: both say <b>89%</b>.':`The golden set says <b>89%</b>. On real work it’s <b>${pct(lv)}</b>${gap>0?`, a gap of ${gap} points`:''}.`,
         m===0?'Move the months along.':`By month ${m}, ${pct(s)} of what people ask is work the golden set never had, in amber. `+
-        (f&&m>3?'Sampling real work shows you that work, so you can fix the agent for it and the gap narrows. The dashed red line is where you would have been.':f?'Monthly sampling starts in month 3. Keep going to see it pay off.':'The golden set isn\'t lying about the old work. It just isn\'t all of the work any more.'));};
+        (f&&m>3?'Sampling real work shows you that work, so you can fix the agent for it and the gap narrows. The dashed red line is where you would have been.':f?'Monthly sampling starts in month 3. Keep going to see it pay off.':'The golden set isn’t lying about the old work. It just isn’t all of the work any more.'));};
     el.addEventListener('input',draw);return draw;
   };
 
@@ -216,8 +216,8 @@
       $(el,'.ex-viz').innerHTML=svg(w,top+ch+24,g,`Week ${wk}: the judge agrees with the experts on ${pct(a)} of answers`)+legend([['k-hit','Judge agrees with experts'],['k-miss','Judge disagrees']]);
       say(el,`Week ${wk}: the judge agrees with your experts on <b>${pct(a)}</b> of answers.`,
         wk===0?'On day one the judge was lined up with the experts. Move the weeks along.':
-        re&&wk<4?'From week 4, every four weeks the experts grade a fresh sample and you update the judge\'s rubric. Move to week 4 or later to see the first re-check.':re?'Every four weeks the experts grade a fresh sample and you update the judge\'s rubric to match what they now mean by a good answer, so agreement jumps back up. The dashed red line is the judge nobody re-checked.':
-        `In this made-up model the judge hasn't changed, but the experts have. As they read more answers, their idea of a good one shifts. Nothing on the judge's own dashboard would tell you.`);};
+        re&&wk<4?'From week 4, every four weeks the experts grade a fresh sample and you update the judge’s rubric. Move to week 4 or later to see the first re-check.':re?'Every four weeks the experts grade a fresh sample and you update the judge’s rubric to match what they now mean by a good answer, so agreement jumps back up. The dashed red line is the judge nobody re-checked.':
+        `In this made-up model the judge hasn’t changed, but the experts have. As they read more answers, their idea of a good one shifts. Nothing on the judge’s own dashboard would tell you.`);};
     el.addEventListener('input',draw);return draw;
   };
 
@@ -237,8 +237,8 @@
       g+=box(L,y3,cw,'Their answer','is used','ex-box ex-box-used')+box(R,y3,cw,'Its answer','is logged, not used','ex-box ex-box-sh');
       g+=arr(lc,y3+bh,cx-20,y4)+arr(rc,y3+bh,cx+20,y4,'ex-arr-sh');
       g+=box(L,y4,w-2*m,'Compare them','where they disagree, ask why');
-      $(el,'.ex-viz').innerHTML=svg(w,y4+bh+4,g,'Shadow mode: a real case goes to the person and the agent; the person\'s answer is used, the agent\'s is only logged, and the two are compared');
-      $(el,'.ex-say').innerHTML='Nobody acts on the agent\'s answer, so when it\'s wrong nothing happens, except that you learn something.';};
+      $(el,'.ex-viz').innerHTML=svg(w,y4+bh+4,g,'Shadow mode: a real case goes to the person and the agent; the person’s answer is used, the agent’s is only logged, and the two are compared');
+      $(el,'.ex-say').innerHTML='Nobody acts on the agent’s answer, so when it’s wrong nothing happens, except that you learn something.';};
   };
 
   // 9. One more reader: does the new outline disagree with the experts more than they disagree with each other?
@@ -247,7 +247,7 @@
       `<div class="ex-viz"></div>`+slider('sh-k','Where the agent draws its edge',-10,10,1,8)+
       `<label class="ex-check"><input type="checkbox" id="sh-t"> The agent stops short of the tail</label>`+
       `<div class="ex-bigs ex-bigs-sm" id="sh-b"></div>`+
-      legend([['k-gr','Expert outlines'],['k-band','Where the experts differ'],['k-hit','The agent\'s outline']])+`<p class="ex-say"></p>`;
+      legend([['k-gr','Expert outlines'],['k-band','Where the experts differ'],['k-hit','The agent’s outline']])+`<p class="ex-say"></p>`;
     const N=90;
     const draw=()=>{const k=+$(el,'#sh-k').value,tail=$(el,'#sh-t').checked;
       $(el,'#sh-k-o').textContent=k===0?'in the middle':k<0?`${-k} tighter`:`${k} looser`;
@@ -281,7 +281,7 @@
       $(el,'.ex-viz').innerHTML=svg(w,by+16+3*24+4,g,`Experts disagree by ${dAB}; the agent by ${dGA} and ${dGB}`);
       $(el,'#sh-b').innerHTML=big('Expert A',vol(a)+' mL')+big('Expert B',vol(b)+' mL')+big('Agent',vol(gg)+' mL',ok?'ex-acc':'ex-bad');
       say(el,ok?`Yes. The agent disagrees with each expert no more than they disagree with each other.`:`Not yet. The agent disagrees with at least one expert more than the experts disagree with each other.`,
-        (tail?'Missing the tail is a real mistake, not a fuzzy edge: both experts drew it, so no amount of edge-tweaking hides it. ':ok?'Its line sits within the experts\' own spread, so treating either expert as the answer key would blame it for disagreements the experts have with each other. ':'Its line falls outside the band where the experts differ, so it isn\'t just a matter of taste at the edges. ')+
+        (tail?'Missing the tail is a real mistake, not a fuzzy edge: both experts drew it, so no amount of edge-tweaking hides it. ':ok?'Its line sits within the experts’ own spread, so treating either expert as the answer key would blame it for disagreements the experts have with each other. ':'Its line falls outside the band where the experts differ, so it isn’t just a matter of taste at the edges. ')+
         'The grey band is the room the experts leave between them. The thin line on the bars marks how much they disagree, which is the bar the agent has to meet. Volumes are scaled so the experts average about 4 mL, roughly the size of one caudate.');};
     el.addEventListener('input',draw);return draw;
   };
@@ -315,18 +315,18 @@
       if(h===N)return `All <b>100</b> go to a person, enough work for <b>${ppl(k)}</b>. The agent keeps nothing.`;
       return `<b>${h}</b> of 100 go to a person, enough work for <b>${ppl(k)}</b>. The agent keeps ${N-h}, and ${mist(s)}.`;};
     const words=(st,h)=>{
-      const sure=slips(cut)<2?'':'The two red ones at the far right are the hard ones, where the agent is wrong and very sure. You\'d have to hand over nearly everything to catch them, so check a sample of what the agent keeps.';
-      if(st===0)return 'A good score on a <a href="/blog/golden-sets-go-stale/">golden set</a> says the agent is worth trying. It doesn\'t tell you which real cases it should give back, so there\'s no cut-off yet.';
+      const sure=slips(cut)<2?'':'The two red ones at the far right are the hard ones, where the agent is wrong and very sure. You’d have to hand over nearly everything to catch them, so check a sample of what the agent keeps.';
+      if(st===0)return 'A good score on a <a href="/blog/golden-sets-go-stale/">golden set</a> says the agent is worth trying. It doesn’t tell you which real cases it should give back, so there’s no cut-off yet.';
       if(st===1)return '<a href="/blog/one-more-reader/">Shadow mode</a> shows you where the agent is wrong on real cases, and how sure it was each time. You need both to set the cut-off.';
-      if(st===2&&h<50)return 'That\'s a low cut-off for a first day. The agent keeps most of the work before you\'ve seen much of it, and more of its mistakes slip through.';
-      if(st===2)return `Start with the cut-off high. The agent keeps only what it's surest of, and most of the work still goes to people. ${sure}`;
-      if(h>=90)return `With the cut-off here, nearly everything goes to a person, so the agent isn't saving much work.`;
+      if(st===2&&h<50)return 'That’s a low cut-off for a first day. The agent keeps most of the work before you’ve seen much of it, and more of its mistakes slip through.';
+      if(st===2)return `Start with the cut-off high. The agent keeps only what it’s surest of, and most of the work still goes to people. ${sure}`;
+      if(h>=90)return `With the cut-off here, nearly everything goes to a person, so the agent isn’t saving much work.`;
       if(st===3)return `How far the cut-off comes down depends on <a href="/blog/what-is-a-mistake-worth/">what a mistake costs</a>. Make a mistake cost more and the cut-off goes up, so you need more people. ${sure}`;
       if(!held&&cut<cheapest())return 'The work has changed, and the cut-off is still too low for it. Handing over more would cost less than the mistakes it catches, so move it up to the marker.';
       const now=cheapest(),d=drift;drift=false;const was=cheapest();drift=d;
-      if(!held&&d&&now<=was)return 'New kinds of cases turn up, and the agent is wrong more often while sounding just as sure. When a mistake costs this little, the cheapest cut-off doesn\'t move, so more mistakes just slip through.';
+      if(!held&&d&&now<=was)return 'New kinds of cases turn up, and the agent is wrong more often while sounding just as sure. When a mistake costs this little, the cheapest cut-off doesn’t move, so more mistakes just slip through.';
       return 'New kinds of cases turn up, and the agent is wrong more often while sounding just as sure. The cut-off has to go back up, and you need the people back. You only find out if someone keeps checking.';};
-    const talk=()=>{V.innerHTML=verdict();const s=words(stage,handed(cut))+' <span class="ex-note">A made-up day of 100 cases. Each person gets through 20, and always gets them right, which real people don\'t.</span>';if(S.dataset.t!==s){S.dataset.t=s;S.innerHTML=s;}};
+    const talk=()=>{V.innerHTML=verdict();const s=words(stage,handed(cut))+' <span class="ex-note">A made-up day of 100 cases. Each person gets through 20, and always gets them right, which real people don’t.</span>';if(S.dataset.t!==s){S.dataset.t=s;S.innerHTML=s;}};
     // the drawing: a strip of cases by how sure the agent is, then the desks they land on
     const build=()=>{
       const w=width(el),l=10,pw=w-2*l,X=c=>l+(c-50)/50*pw,sp=clamp(w/34,8,13),nb=Math.floor(pw/sp),r=sp*.38,sy=96;
@@ -409,7 +409,7 @@
   // 11. The claim: an agent rejects a dinner. Which parts of the log let the manager say why?
   make.claim=el=>{
     const on={saw:false,rule:false,rec:false};let five=false;
-    const rows=[['saw','What the agent saw'],['rule','Which rule it used'],['rec','How often it\'s right on claims like this']];
+    const rows=[['saw','What the agent saw'],['rule','Which rule it used'],['rec','How often it’s right on claims like this']];
     el.innerHTML=head('Can the manager say why?','An agent has rejected a $400 dinner. Turn on each part of the log and see what the manager can say. Then change how many people were really there.')+
       `<div class="cl-ask"><p class="cl-cap">How many people were at the dinner?</p><div class="ex-chips ex-chips-sm" role="group" aria-label="How many people were at the dinner"><button type="button" data-n="2">Two, as the form says</button><button type="button" data-n="5">Five, the form is wrong</button></div></div>`+
       `<div class="cl-log"><div class="cl-top"><span>Dinner claim, $400</span><b>Rejected</b></div>`+
@@ -419,24 +419,24 @@
     const draw=()=>{const {saw,rule,rec}=on,n=five?5:2;
       const body={
         saw:`<div class="cl-papers">${paper('Claim form',[['Meal','Dinner'],['People','2','used']])}${paper('Receipt',[['Mains',String(n),five?'odd':''],['Desserts',String(n)],['Drinks','yes'],['Total','$400','used']])}</div><p class="cl-took"><span class="cl-key"></span>What it took: the total from the receipt, and the number of people from the form.</p>`,
-        rule:`<p>Meals: up to <b>$100 a person</b>.</p>${saw?`<p class="cl-sum">$400 for 2 people is $200 each, so it's over.</p>`:`<p class="cl-sum">It doesn't say how this dinner broke it.</p>`}`,
-        rec:`<div class="cl-dots" role="img" aria-label="36 right and 14 wrong out of 50">${Array.from({length:50},(_,i)=>`<i class="${i<36?'':'no'}"></i>`).join('')}</div><p>It said it was 90% sure. When it's said that about big dinners, it's been right on <b>36 of the 50</b> that people checked.</p>`};
+        rule:`<p>Meals: up to <b>$100 a person</b>.</p>${saw?`<p class="cl-sum">$400 for 2 people is $200 each, so it’s over.</p>`:`<p class="cl-sum">It doesn’t say how this dinner broke it.</p>`}`,
+        rec:`<div class="cl-dots" role="img" aria-label="36 right and 14 wrong out of 50">${Array.from({length:50},(_,i)=>`<i class="${i<36?'':'no'}"></i>`).join('')}</div><p>It said it was 90% sure. When it’s said that about big dinners, it’s been right on <b>36 of the 50</b> that people checked.</p>`};
       for(const [k] of rows){const r=$(el,`[data-r=${k}]`);r.classList.toggle('on',on[k]);$(r,'button').setAttribute('aria-checked',String(on[k]));$(r,'.cl-in').innerHTML=on[k]?body[k]:'<p class="cl-none">Not in the log</p>';}
       for(const b of el.querySelectorAll('.cl-ask button'))b.setAttribute('aria-pressed',String((b.dataset.n==='5')===five));
       let me,v;
-      if(saw&&rule){me=five?'That was a mistake, sorry. It went by your form, which says two people, but the receipt has five mains. That\'s $80 each and the limit is $100, so I\'ll approve it. Can you fix the form?'
-          :'The limit is $100 a person. Your form says two people and the receipt has two mains, so it\'s $200 each.';
+      if(saw&&rule){me=five?'That was a mistake, sorry. It went by your form, which says two people, but the receipt has five mains. That’s $80 each and the limit is $100, so I’ll approve it. Can you fix the form?'
+          :'The limit is $100 a person. Your form says two people and the receipt has two mains, so it’s $200 each.';
         v=five?'<b>Yes.</b> And they can see that the agent got it wrong.':'<b>Yes.</b> They can say why, and point to the receipt and the rule.';}
-      else if(saw){me=five?'It read your form as $400 for two people. The receipt has five mains, so I think it got that wrong, but I can\'t see what the limit was.'
-          :'It read it as $400 for two people, and the receipt has two mains. I can\'t see which rule that broke.';v='<b>Partly.</b> They know what it looked at, but not why that was a problem.';}
-      else if(rule){me='It says the limit is $100 a person. I can\'t see how it worked yours out.';v='<b>Partly.</b> They know the rule, but not how this dinner broke it.';}
-      else if(rec){me='I don\'t know, sorry. It\'s right about 7 times in 10 on dinners like this.';v='<b>No.</b> A track record isn\'t a reason for this one.';}
-      else {me='I don\'t know, sorry. The agent said no.';v='<b>No.</b> All they know is that it was rejected.';}
+      else if(saw){me=five?'It read your form as $400 for two people. The receipt has five mains, so I think it got that wrong, but I can’t see what the limit was.'
+          :'It read it as $400 for two people, and the receipt has two mains. I can’t see which rule that broke.';v='<b>Partly.</b> They know what it looked at, but not why that was a problem.';}
+      else if(rule){me='It says the limit is $100 a person. I can’t see how it worked yours out.';v='<b>Partly.</b> They know the rule, but not how this dinner broke it.';}
+      else if(rec){me='I don’t know, sorry. It’s right about 7 times in 10 on dinners like this.';v='<b>No.</b> A track record isn’t a reason for this one.';}
+      else {me='I don’t know, sorry. The agent said no.';v='<b>No.</b> All they know is that it was rejected.';}
       $(el,'.cl-me').textContent=me;
-      const a=saw?(five?'The form and the receipt don\'t match, and that only shows up because the log kept both.':'The form and the receipt match, so the agent read the claim correctly.')
-        :'Try changing how many people were there. Nothing in the log changes, so the manager can\'t tell a fair rejection from a wrong one.';
-      const c=rec?'The record tells them how much to trust the agent on the next one. When it\'s this sure about a big dinner, it\'s still wrong 14 times in 50, so a person should probably be checking those.'
-        :saw&&rule?'They still can\'t tell whether this agent is usually right on dinners like this. Turn on the last part to see.':'';
+      const a=saw?(five?'The form and the receipt don’t match, and that only shows up because the log kept both.':'The form and the receipt match, so the agent read the claim correctly.')
+        :'Try changing how many people were there. Nothing in the log changes, so the manager can’t tell a fair rejection from a wrong one.';
+      const c=rec?'The record tells them how much to trust the agent on the next one. When it’s this sure about a big dinner, it’s still wrong 14 times in 50, so a person should probably be checking those.'
+        :saw&&rule?'They still can’t tell whether this agent is usually right on dinners like this. Turn on the last part to see.':'';
       say(el,v,`${a} ${c} <span class="ex-note">The claim, the limit and the record are all made up.</span>`);};
     el.addEventListener('click',e=>{const s=e.target.closest('[data-k]'),n=e.target.closest('[data-n]');
       if(s)on[s.dataset.k]=!on[s.dataset.k];else if(n)five=n.dataset.n==='5';else return;draw();});
@@ -447,9 +447,9 @@
   make.record=el=>{
     const kinds=[['lunch','Everyday lunches',[30,33,35,37,40,43,45,47]],['dinner','Big dinners',[26,27,29,31,32,34,36,37]],['trip','Overseas trips',null]];
     let cur=0;
-    el.innerHTML=head('When it says it\'s sure, is it right?','Pick a kind of claim, then move how sure the agent says it is. The record is what happened when people checked.')+
+    el.innerHTML=head('When it says it’s sure, is it right?','Pick a kind of claim, then move how sure the agent says it is. The record is what happened when people checked.')+
       `<div class="ex-chips ex-chips-sm" role="group" aria-label="Kind of claim">`+kinds.map((k,i)=>`<button type="button" data-i="${i}">${k[1]}</button>`).join('')+`</div>`+
-      slider('rc-s','The agent says it\'s',60,95,5,90)+`<div class="ex-viz"></div>`+
+      slider('rc-s','The agent says it’s',60,95,5,90)+`<div class="ex-viz"></div>`+
       legend([['k-hit','Right'],['k-miss','Wrong'],['k-ok','Not checked yet']])+`<p class="ex-say"></p>`;
     const draw=()=>{
       const s=+$(el,'#rc-s').value,[id,name,tab]=kinds[cur],n=tab?50:3,k=tab?tab[(s-60)/5]:3,p=Math.round(100*k/n);
@@ -461,9 +461,9 @@
       for(let i=0;i<50;i++){const st=i<k?'k-hit':i<n?'k-miss':'k-ok',h=st==='k-miss'?18:26;g+=`<rect class="${st}" x="${(l+i*c+c*.14).toFixed(1)}" y="${80+(26-h)/2}" width="${(c*.72).toFixed(1)}" height="${h}" rx="1.5"/>`;}
       g+=`<path class="rc-line" d="M${x} 18V50M${x} 78V112"/>`+T(Math.min(x,w-4),126,'where it should reach','ex-tn','end');
       $(el,'.ex-viz').innerHTML=svg(w,132,g,tab?`It says ${s}% sure. The record shows ${k} right out of ${n} checked, ${p}%`:`It says ${s}% sure. Only 3 claims like this have been checked`);
-      if(!tab)say(el,`<b>Nobody knows yet.</b> Only 3 claims like this have been checked.`,'It got all 3 right, which sounds perfect. But an agent that\'s right half the time would still get 3 out of 3 about one time in eight. Until more are checked, these should go to a person.');
-      else if(id==='lunch')say(el,`<b>Yes, about.</b> When it says ${s}%, it's right on ${k} of 50.`,'For everyday lunches, what it says and what happens line up, so the number means something. You only know that because people checked.');
-      else say(el,`<b>No.</b> When it says ${s}%, it's right on ${k} of 50, which is ${p}%.`,'It\'s the same agent and it sounds just as sure, but it\'s wrong more often on big dinners. Go by the record when you decide <a href="/blog/when-should-an-agent-hand-over/">who gets the case</a>.');
+      if(!tab)say(el,`<b>Nobody knows yet.</b> Only 3 claims like this have been checked.`,'It got all 3 right, which sounds perfect. But an agent that’s right half the time would still get 3 out of 3 about one time in eight. Until more are checked, these should go to a person.');
+      else if(id==='lunch')say(el,`<b>Yes, about.</b> When it says ${s}%, it’s right on ${k} of 50.`,'For everyday lunches, what it says and what happens line up, so the number means something. You only know that because people checked.');
+      else say(el,`<b>No.</b> When it says ${s}%, it’s right on ${k} of 50, which is ${p}%.`,'It’s the same agent and it sounds just as sure, but it’s wrong more often on big dinners. Go by the record when you decide <a href="/blog/when-should-an-agent-hand-over/">who gets the case</a>.');
       $(el,'.ex-say').innerHTML+=' <span class="ex-note">Made-up numbers. For lunches and dinners, the record is the last 50 checked claims where the agent said it was that sure.</span>';};
     el.addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){cur=+b.dataset.i;draw();}});
     el.addEventListener('input',draw);return draw;

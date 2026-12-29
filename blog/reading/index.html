@@ -34,11 +34,11 @@ description: "The papers, reports and references cited across the blog, grouped 
         {%- for post in site.posts reversed %}{% if post.reading contains r.id %}{% assign used = used | push: post %}{% endif %}{% endfor %}
         {%- if used.size > 0 %}
           <div class="gterm" id="{{ r.id }}">
-            <dt><a href="{{ r.url }}" rel="noopener">{{ r.title | escape }}</a></dt>
+            <dt><a href="{{ r.url }}" rel="noopener">{{ r.title | smartify | escape }}</a></dt>
             <dd>
               <p class="rcite">{{ r.authors | escape }}{% if r.year %}, {{ r.year }}{% endif %}{% if r.venue %} · {{ r.venue | escape }}{% endif %}</p>
-              <p>{{ r.note | escape }}</p>
-              <p class="gmeta"><span>Cited in</span>{% for post in used %}<a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>{% endfor %}</p>
+              <p>{{ r.note | smartify | escape }}</p>
+              <p class="gmeta"><span>Cited in</span>{% for post in used %}<a href="{{ post.url | relative_url }}">{{ post.title | smartify | escape }}</a>{% endfor %}</p>
             </dd>
           </div>
         {%- endif %}

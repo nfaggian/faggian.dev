@@ -21,7 +21,7 @@ section: building
       <p class="intro">The agents write most of the code. My job is to say what good looks like, make it easy to check, and decide what ships.</p>
       <ol class="msteps">
         {%- for m in b.method %}
-        <li id="{{ m.id }}"><b>{{ m.name | escape }}</b><span>{{ m.text | escape }}</span></li>
+        <li id="{{ m.id }}"><b>{{ m.name | smartify | escape }}</b><span>{{ m.text | smartify | escape }}</span></li>
         {%- endfor %}
       </ol>
     </div>
@@ -30,23 +30,23 @@ section: building
   {%- for p in b.projects %}
   {%- assign started = p.started | append: "-01" %}
   <section class="block project" id="{{ p.id }}">
-    <div class="label"><small>Project</small><h2>{{ p.name | escape }}</h2><p class="count"><time datetime="{{ p.started }}">{{ started | date: "%b %Y" }}</time> · {{ p.agent | escape }}</p></div>
+    <div class="label"><small>Project</small><h2>{{ p.name | smartify | escape }}</h2><p class="count"><time datetime="{{ p.started }}">{{ started | date: "%b %Y" }}</time> · {{ p.agent | escape }}</p></div>
     <div>
-      <p class="intro">{{ p.summary | escape }}</p>
+      <p class="intro">{{ p.summary | smartify | escape }}</p>
       {%- if p.image %}
-      <figure class="pshot"><a href="{{ p.image.src }}"><img src="{{ p.image.src }}" width="{{ p.image.width }}" height="{{ p.image.height }}" alt="{{ p.image.alt | escape }}" loading="lazy" decoding="async"></a>{% if p.image.caption %}<figcaption>{{ p.image.caption | escape }}</figcaption>{% endif %}</figure>
+      <figure class="pshot"><a href="{{ p.image.src }}"><img src="{{ p.image.src }}" width="{{ p.image.width }}" height="{{ p.image.height }}" alt="{{ p.image.alt | escape }}" loading="lazy" decoding="async"></a>{% if p.image.caption %}<figcaption>{{ p.image.caption | smartify | escape }}</figcaption>{% endif %}</figure>
       {%- endif %}
       <h3 class="psteps-h">How it followed the steps</h3>
       <ol class="psteps">
         {%- for m in b.method %}
         {%- assign s = p.steps | where: "step", m.id | first %}
         {%- if s %}
-        <li><a href="#{{ m.id }}"><span>{{ forloop.index }}</span>{{ m.name | escape }}</a><p>{{ s.text | escape }}</p></li>
+        <li><a href="#{{ m.id }}"><span>{{ forloop.index }}</span>{{ m.name | smartify | escape }}</a><p>{{ s.text | smartify | escape }}</p></li>
         {%- endif %}
         {%- endfor %}
       </ol>
-      {%- if p.note %}<p class="bnote">{{ p.note | escape }}</p>{% endif %}
-      <p class="blinks">{% for l in p.links %}<a href="{{ l.url }}">{{ l.label | escape }} <span aria-hidden="true">→</span></a>{% endfor %}{% if p.stack %}<span class="meta">{{ p.stack | escape }}</span>{% endif %}</p>
+      {%- if p.note %}<p class="bnote">{{ p.note | smartify | escape }}</p>{% endif %}
+      <p class="blinks">{% for l in p.links %}<a href="{{ l.url }}">{{ l.label | smartify | escape }} <span aria-hidden="true">→</span></a>{% endfor %}{% if p.stack %}<span class="meta">{{ p.stack | escape }}</span>{% endif %}</p>
     </div>
   </section>
   {%- endfor %}
@@ -58,7 +58,7 @@ section: building
       <p class="bsmall-p">The method lines up with published guidance on working with coding agents:</p>
       <ul class="bsmall">
         {%- for r in b.reading %}
-        <li><a href="{{ r.url }}">{{ r.label | escape }}</a></li>
+        <li><a href="{{ r.url }}">{{ r.label | smartify | escape }}</a></li>
         {%- endfor %}
       </ul>
     </div>

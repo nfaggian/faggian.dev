@@ -22,7 +22,7 @@ A perfect labeller fills only the diagonal. Everything off the diagonal tells yo
 Here is an example. Suppose an agent sorts 200 items into three ordered levels: none, minor and major. The numbers are illustrative, chosen to show the effect.
 
 | Agent says ↓ · Reference → | None | Minor | Major | Total |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | None | 120 | 10 | 2 | 132 |
 | Minor | 8 | 30 | 6 | 44 |
 | Major | 2 | 10 | 12 | 24 |
@@ -71,7 +71,7 @@ Getting a rare category right earns more than getting a common one right, and ne
 To see why it matters, compare two agents on the same 200 items. Agent A is the one above. Agent B plays it safe and never says "major": every major item becomes minor or none.
 
 | | Accuracy | Heidke | Gerrity |
-|---|---|---|---|
+|---|---:|---:|---:|
 | Agent A | 0.81 | 0.62 | 0.64 |
 | Agent B, never says "major" | 0.80 | 0.57 | 0.34 |
 | Always says "none" | 0.65 | 0.00 | 0.00 |

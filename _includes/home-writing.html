@@ -21,8 +21,8 @@
     <div>
       <ul class="wlist">
         {%- for post in site.posts limit:3 %}
-        {%- assign summary = post.description | default: post.excerpt | strip_html | normalize_whitespace | truncate: 160 %}
-        <li><a href="{{ post.url | relative_url }}"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time><div><b>{{ post.title | escape }}</b><span>{{ summary | escape }}</span></div><i aria-hidden="true">→</i></a></li>
+        {%- assign summary = post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 60 %}
+        <li><a href="{{ post.url | relative_url }}"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time><div><b>{{ post.title | smartify | escape }}</b><span>{{ summary | smartify | escape }}</span></div><i aria-hidden="true">→</i></a></li>
         {%- endfor %}
       </ul>
       <p class="wmore"><a class="btn" href="/blog/">All writing <span aria-hidden="true">→</span></a></p>
