@@ -25,20 +25,20 @@ title: Blog
   {%- assign sposts = site.posts | where: "series", s.id | sort: "part" %}
   {%- if sposts.size > 0 %}
   <section class="block series" id="{{ s.id }}">
-    <div class="label"><small>Series</small><h2>{{ s.name | escape }}</h2><p class="count">{{ sposts.size }} {% if sposts.size == 1 %}post{% else %}posts, best read in order{% endif %}{% if forloop.first %} · {{ more_links }}{% endif %}</p></div>
+    <div class="label"><small>Series</small><h2>{{ s.name | smartify | escape }}</h2><p class="count">{{ sposts.size }} {% if sposts.size == 1 %}post{% else %}posts, best read in order{% endif %}{% if forloop.first %} · {{ more_links }}{% endif %}</p></div>
     <div>
-      <p class="intro series-intro">{{ s.intro | escape }}</p>
+      <p class="intro series-intro">{{ s.intro | smartify | escape }}</p>
       <ol class="plist-blog plist-series">
         {%- assign newest = site.posts.first %}
         {%- for post in sposts %}
-        {%- assign summary = post.description | default: post.excerpt | strip_html | normalize_whitespace | truncate: 220 %}
+        {%- assign summary = post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 60 %}
         {%- assign words = post.content | strip_html | number_of_words %}
         <li>
           <a href="{{ post.url | relative_url }}">
             <div class="part"><b>Part {{ post.part }}</b><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>{% if post.url == newest.url %}<span class="new">Latest</span>{% endif %}</div>
             <div>
-              <h3>{{ post.title | escape }}</h3>
-              <p>{{ summary | escape }}</p>
+              <h3>{{ post.title | smartify | escape }}</h3>
+              <p>{{ summary | smartify | escape }}</p>
               <span class="meta">{{ words | divided_by: 220 | plus: 1 }} min read{% if post.interactive %} · interactive{% endif %}</span>
             </div>
           </a>
@@ -58,14 +58,14 @@ title: Blog
       {%- if loose.size > 0 %}
       <ol class="plist-blog">
         {%- for post in loose %}
-        {%- assign summary = post.description | default: post.excerpt | strip_html | normalize_whitespace | truncate: 220 %}
+        {%- assign summary = post.description | default: post.excerpt | strip_html | normalize_whitespace | truncatewords: 60 %}
         {%- assign words = post.content | strip_html | number_of_words %}
         <li>
           <a href="{{ post.url | relative_url }}">
             <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%-d %b %Y" }}</time>
             <div>
-              <h3>{{ post.title | escape }}</h3>
-              <p>{{ summary | escape }}</p>
+              <h3>{{ post.title | smartify | escape }}</h3>
+              <p>{{ summary | smartify | escape }}</p>
               <span class="meta">{{ words | divided_by: 220 | plus: 1 }} min read{% for t in post.tags %} · {{ t | escape }}{% endfor %}</span>
             </div>
           </a>

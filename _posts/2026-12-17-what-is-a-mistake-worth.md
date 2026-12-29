@@ -58,7 +58,7 @@ A value of 1 means the forecast is as good as a perfect one for this user. Zero 
 Take two rain warnings. The first is cautious: it warns on 90% of rainy days, but also on 20% of dry ones. The second is sparing: it warns on only 60% of rainy days, but on just 5% of dry ones.
 
 | Relative value | Events company (ratio 0.05) | Cyclist (ratio 0.4) |
-|---|---|---|
+|---|---:|---:|
 | Warns on 90% of rainy days, 20% of dry days | 0.59 | −0.3 |
 | Warns on 60% of rainy days, 5% of dry days | 0.11 | 0.3 |
 

@@ -27,16 +27,16 @@ description: "The terms used across the blog, each with a short definition, wher
         <dl class="glossary">
           {%- for t in g.items %}
           <div class="gterm" id="{{ t.id }}">
-            <dt>{{ t.term | escape }}{% if t.aka %} <span class="aka">also {{ t.aka | join: ", " | escape }}</span>{% endif %}</dt>
+            <dt>{{ t.term | smartify | escape }}{% if t.aka %} <span class="aka">also {{ t.aka | join: ", " | smartify | escape }}</span>{% endif %}</dt>
             <dd>
-              <p>{{ t.definition | escape }}</p>
+              <p>{{ t.definition | smartify | escape }}</p>
               {%- if t.sources %}
-              <p class="gmeta"><span>Read more</span>{% for s in t.sources %}<a href="{{ s.url }}" rel="noopener">{{ s.title | escape }}</a>{% endfor %}</p>
+              <p class="gmeta"><span>Read more</span>{% for s in t.sources %}<a href="{{ s.url }}" rel="noopener">{{ s.title | smartify | escape }}</a>{% endfor %}</p>
               {%- endif %}
               {%- assign used = "" | split: "" %}
               {%- for post in site.posts %}{% if post.glossary contains t.id %}{% assign used = used | push: post %}{% endif %}{% endfor %}
               {%- if used.size > 0 %}
-              <p class="gmeta"><span>In</span>{% for post in used %}<a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>{% endfor %}</p>
+              <p class="gmeta"><span>In</span>{% for post in used %}<a href="{{ post.url | relative_url }}">{{ post.title | smartify | escape }}</a>{% endfor %}</p>
               {%- endif %}
             </dd>
           </div>
