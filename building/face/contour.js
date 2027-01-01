@@ -43,6 +43,11 @@ export class Contours {
   }
   rowsOf(v) { let r = this.cache.get(v); if (!r) this.cache.set(v, r = this.fit.rows(v)); return r; }
   /** Add one view's contour points to the equations A d = g. at: where this view's pose sits in them. */
+  /** For drawing: each contour point of the face as it stands, and where the picture's edge is, as x, y, x, y in pixels from the picture's centre. The second pair is NaN where no edge was found. gap: the middle distance between them in mm. */
+  show(view) {
+    const { R, t, f } = view, P = this.mesh(this.fit.x, view.w), out = [], far = []; for (const p of this.find(P, this.normals(P), R, t, f, view.box)) { let hit = view.probe(p); if (hit !== null && Math.abs(hit / f * p.dz) > REACH) hit = null; if (hit !== null) far.push(Math.abs(hit / f * p.dz)); out.push(p.x, p.y, hit === null ? NaN : p.x + p.nx * hit, hit === null ? NaN : p.y + p.ny * hit); }
+    return { points: Float32Array.from(out), gaps: far };
+  }
   add(view, A, g, T, at) {
     const K = this.fit.habits.K, { R, t, f } = view, h = new Float64Array(K + 6), P = this.mesh(this.fit.x, view.w); let used = 0;
     for (const p of this.find(P, this.normals(P), R, t, f, view.box)) {

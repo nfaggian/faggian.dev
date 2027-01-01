@@ -15,7 +15,7 @@ const LAND = 0.05;      // the landmarks' say against the skin's, for a square m
 const PLAIN = 4, CALM = 4;   // how hard to hold the face near the average one, and an expression near none. These and the line above were set on photos of ten scanned people
 const LOOSE = 0.6, SLIDE = 3, NOISE = 0.3, LIKE = 6, HUBER = 2.5;     // mm a patch may sit off the surface or along it, mm of matching error, samples per independent one, and where to stop trusting
 const FACING = 0.45;
-export const MOST = 24, ROUNDS = 8, LAST = 6;   // views at most, and rounds of work after each one and at the end
+export const MOST = 24, ROUNDS = 8;   // views at most, and rounds of work once they're all in
 
 /** In place Cholesky of the lower half, then solve for b. Returns false if A isn't positive. */
 function factor(A, n) {
@@ -229,8 +229,8 @@ export class Refiner {
     for (let i = 0; i < Q; i++) this.x[i] += g[i]; for (let v = 0; v < nv; v++) this.move(views[v], g, Q + B * v);
     const r = views.map((v) => v.rms).sort((a, b) => a - b), most = 2.2 * r[r.length >> 1]; for (const v of views) v.on = views.length < 4 || v.rms < most; return true;
   }
-  /** The second stage, once all the views are in: look at the contours too, and hold the face near a guess at it, if there is one. */
-  finish(contours, guess) { this.contours = contours; this.guess = guess; this.turnsLeft = LAST; }
+  /** Start the joint fit, once all the views are in. from: the face stage one found. It looks at the contours too, and holds the face near a guess at it, if there is one. */
+  finish(contours, guess, from) { this.contours = contours; this.guess = guess; if (from) { this.x.fill(0); this.x.set(from); } for (const v of this.views) v.H = null; this.turnsLeft = ROUNDS; }
   /** What to multiply the face by, to put it back to the usual size. The pictures don't say how big a head is, and the fit drifts. */
   get scale() {
     const { F, base, np, x, habits: { K } } = this, n = np * 3, across = (x) => { const c = [0, 0, 0], p = new Float64Array(n); let s = 0; for (let i = 0; i < n; i++) { p[i] = base[i]; if (x) for (let k = 0; k < K; k++) p[i] += F[i * K + k] * x[k]; c[i % 3] += p[i] / np; } for (let i = 0; i < n; i++) s += (p[i] - c[i % 3]) ** 2; return Math.sqrt(s); };
@@ -239,7 +239,7 @@ export class Refiner {
   /** Do the next piece of work. Returns false when there is nothing left to do. */
   work() {
     if (!this.turnsLeft) return false; const photo = this.views.filter((v) => v.skin).length >= 3; if (!photo && this.turnsLeft > ROUNDS) { this.step(false); if (--this.turnsLeft === ROUNDS) this.turnsLeft = 0; return true; }
-    if (this.turnsLeft > ROUNDS) this.step(false); else if (photo) { this.follow(); this.step(true); this.step(true); } this.turnsLeft--; return true;
+    if (this.turnsLeft > ROUNDS) this.step(false); else if (photo) { this.tell?.('skin'); this.follow(); this.tell?.('solve'); this.step(true); this.step(true); } this.turnsLeft--; return true;
   }
   /** Expected error in mm at some vertices, from the same equations. */
   expect(list) {
