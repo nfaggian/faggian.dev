@@ -9,7 +9,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
 const ETA = 3, LIMIT = 60;                       // trust in the average face; most views to use
 
-let model, fitter, view, landmarker, ready;
+let model, fitter, view, landmarker, detector, ready;
 let mode = 'idle', person, truth, meanError, error, W = 640, H = 480, f = 560;
 let weights, shown, goal, lastVideo = -1, lastTime = 0, clock = 0, lost = 0, run = 0;
 let drag = null, spin = 0, samples = 0;
@@ -36,8 +36,20 @@ async function loadDetector() {
   const { FaceLandmarker } = await import('./lib/vision_bundle.mjs');
   const at = (p) => new URL(p, import.meta.url).href;
   const files = { wasmLoaderPath: at('lib/vision_wasm_internal.js'), wasmBinaryPath: at('lib/vision_wasm_internal.wasm') };
-  const make = (delegate) => FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: at('lib/face_landmarker.task'), delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });
-  landmarker = await make('GPU').catch(() => make('CPU'));
+  // Browsers differ in which canvas they let the detector draw with, and iPhones are the strictest. A bad
+  // choice can fail at once or only on the first frame, so try each one on a blank frame before using it.
+  const canvases = [() => new OffscreenCanvas(1, 1), () => { const c = document.createElement('canvas'); c.id = 'detector'; c.hidden = true; document.getElementById('detector')?.remove(); document.body.prepend(c); return c; }];
+  const blank = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }); blank.getContext('2d').fillRect(0, 0, 64, 64);
+  let why;
+  for (const delegate of ['GPU', 'CPU']) for (const canvas of canvases) {
+    let made;
+    try {
+      made = await FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: at('lib/face_landmarker.task'), delegate }, canvas: canvas(), runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true });
+      made.detectForVideo(blank, 0);   // before any real frame: times must only go up
+      landmarker = made; detector = delegate; return;
+    } catch (e) { why ||= e; console.warn(`Face detector (${delegate}, ${canvas === canvases[0] ? 'offscreen' : 'page'} canvas):`, e); try { made?.close(); } catch {} }
+  }
+  throw why;
 }
 
 /* ---------- starting and stopping ---------- */
@@ -70,7 +82,7 @@ async function startCamera() {
     reset(); pick('photo'); setMode('camera'); say('Look at the camera');
   } catch (e) {
     if (id !== run) return;
-    console.error(e); stopCamera(); setMode('idle'); say(WHY[e.name] || 'Something went wrong while loading. Please reload the page and try again.');
+    console.error(e); stopCamera(); setMode('idle'); say(WHY[e.name] || `Something went wrong while loading. Please reload the page and try again. (${String(e?.message || e?.type || e).split('\n')[0].slice(0, 140)})`);
   }
 }
 
@@ -216,4 +228,4 @@ $('theme').addEventListener('click', () => {
 });
 addEventListener('pagehide', stopCamera);
 requestAnimationFrame(frame);
-window.demo = { get fitter() { return fitter; }, get error() { return error; }, get meanError() { return meanError; }, get mode() { return mode; } };
+window.demo = { get fitter() { return fitter; }, get error() { return error; }, get meanError() { return meanError; }, get mode() { return mode; }, get detector() { return detector; } };
