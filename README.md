@@ -16,6 +16,10 @@ The blog lives at https://faggian.dev/blog/. GitHub Pages builds it with Jekyll;
 - Templates and styles: `_layouts/`, `_includes/`, `blog/blog.css`, `blog/blog.js`.
 - Preview locally: `bundle install`, then `bundle exec jekyll serve` and open http://localhost:4000/blog/.
 
+## Face demo
+
+`building/face/` is the 3D face demo at https://faggian.dev/building/face/. It is plain JavaScript with no build step, and it makes no requests outside this site. The tests and the scripts that made the model files are kept in the demo's own repo.
+
 ## Private CV links
 
 The home page carries the CV encrypted. Each person gets their own link, `https://faggian.dev/r/<name>#k=<code>`. The code after `#` never reaches a server, and the page moves the address bar to `/r/<name>`, so Cloudflare Web Analytics counts each link's visits under its own path (filter by path starting `/r/`). Codes are never stored in this repo, and a link's name can only be read with its code.

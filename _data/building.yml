@@ -48,6 +48,32 @@ projects:
       - label: Spec
         url: https://github.com/nfaggian/areaqnh.faggian.dev/blob/main/docs/spec.md
 
+  - id: face
+    name: Your face in 3D
+    started: 2027-01
+    agent: Claude Code
+    stack: JavaScript · three.js · MediaPipe
+    summary: "Turn your head in front of a webcam and a 3D model of your face takes shape in the browser. It uses a method from my PhD research at Monash, which adds up what each new view says about the shape of a face. The video never leaves your device, and there's a made-up face to try if you'd rather not use a camera."
+    image:
+      src: /building/img/face-demo.webp
+      width: 1600
+      height: 1000
+      alt: "The demo fitting a made-up face. On the left is the true head with green landmark dots on it. On the right is the larger grey head that the method has worked out from those dots, turned the same way."
+      caption: "A made-up face, so the true shape is known. Left: the true head and its landmarks. Right: the fit."
+    steps:
+      - step: spec
+        text: "The brief was short: a 3D face from a webcam, built on my PhD research. The method was already written down, equations included, in a paper from 2008."
+      - step: check
+        text: "The fit is tested on made-up faces whose true shape is known. Over 40 of them, the average error fell from 1.2 mm with one view to 0.9 mm with 20. It also ran on recorded video of a real person turning their head."
+    note: "The landmark detector and the face model are modern and come from Google and the University of Southern California. The demo page says which parts are which."
+    links:
+      - label: Try it
+        url: /building/face/
+      - label: Code
+        url: https://github.com/nfaggian/faggian.dev/tree/main/building/face
+      - label: Thesis
+        url: https://bridges.monash.edu/articles/thesis/Morphable_human_face_modelling/14965509
+
 # Published guidance the method lines up with, shown at the end of the page.
 reading:
   - label: "Anthropic, Best practices for Claude Code"
