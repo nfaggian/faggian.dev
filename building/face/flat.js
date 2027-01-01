@@ -2,7 +2,7 @@
 //
 // It does the same two jobs as view.js, a pixel at a time on a plain canvas: adds the camera's picture
 // to a texture of the face, and draws the head with it. It's coarser, and leaves glasses out.
-import { View, layout, truthColours, SIDES, ROW, HEAT, MAPS, MOST, COLOURS, turned } from './view.js';
+import { View, layout, truthColours, SIDES, ROW, HEAT, HEAD, MAPS, MOST, COLOURS, turned } from './view.js';
 import { TH, RW } from './hair.js';
 
 const AW = 768, AH = 512, CAP = 9, CROP = 448, TALL = 620;   // texture size, most weight a texel holds, pixels of the face read, height drawn
@@ -124,8 +124,9 @@ this.buffer = null; this.fresh = 0;
 
   draw(R) {
     if (!this.w) return; const [oy, ox] = this.offset, cy = Math.cos(oy), sy = Math.sin(oy), cx = Math.cos(ox), sx = Math.sin(ox), S = [cy, 0, sy, sx * sy, cx, -sx * cy, -cx * sy, sx, cx * cy], Q = new Float64Array(9); for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) Q[i] += S[((i / 3) | 0) * 3 + k] * R[k * 3 + i % 3];
-    const row = Math.round(this.h * ROW), heat = Math.round(this.h * HEAT), low = row + heat, k1 = this.h / this.canvas.clientHeight, gap = Math.round(20 * k1), head = Math.round(15 * k1), pad = this.canvas.clientWidth < 500 ? Math.round(50 * k1) : 0, wide = Math.floor(this.w / 4); this.ctx.clearRect(0, 0, this.w, pad); this.picture(Q, this.w, this.h - low - pad, 0, pad);
-    for (let k = 0; k < (this.fresh ? 1 : 8); k++) { const i = this.fresh ? this.fresh % 8 : k; if (i < 4) this.picture(turned(SIDES[i]), wide, row - gap, i * wide, this.h - low, true); else this.picture(turned(MAPS[i - 4][0]), wide, heat - gap - head, (i - 4) * wide, this.h - heat + head, true, MAPS[i - 4][1]); } this.fresh++;
+    const row = Math.round(this.h * ROW), heat = Math.round(this.h * HEAT), low = row + heat, k1 = this.h / this.canvas.clientHeight, gap = Math.round(24 * k1), head = Math.round(HEAD * k1), free = Math.round(this.w * (1 - (this.side || 0))), wide = Math.floor(this.w / 4); this.ctx.clearRect(0, 0, this.w, this.h - low); this.picture(Q, free, this.h - low, 0, 0);
+    const own = this.ctx, small = this.small ||= document.createElement('canvas'); if (small.width !== this.w || small.height !== low) { small.width = this.w; small.height = low; this.fresh = 0; } this.ctx = small.getContext('2d');   // the small views are kept apart, because a made-up person is drawn over this canvas first
+    for (let k = 0; k < (this.fresh ? 1 : 8); k++) { const i = this.fresh ? this.fresh % 8 : k; if (i < 4) this.picture(turned(SIDES[i]), wide, row - gap, i * wide, 0, true); else this.picture(turned(MAPS[i - 4][0]), wide, heat - gap - head, (i - 4) * wide, row + head, true, MAPS[i - 4][1]); } this.fresh++; this.ctx = own; this.ctx.clearRect(0, this.h - low, this.w, low); this.ctx.drawImage(small, 0, this.h - low);
   }
   /** Draw the head, turned by Q, into part of the canvas. */
   picture(Q, w, h, left, over, close, map = -1) {

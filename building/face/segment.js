@@ -42,7 +42,7 @@ export async function create(Task, options, model, check, plain = safari) {
 export class Segmenter {
   static async load(plain) {
     const { ImageSegmenter } = await import('./lib/vision_bundle.mjs'), s = new Segmenter();
-    s.input = Object.assign(document.createElement('canvas'), { width: BOX, height: BOX }); s.ctx = s.input.getContext('2d'); s.ctx.fillRect(0, 0, BOX, BOX); s.data = new Uint8Array(BOX * BOX * 4);
+    s.input = Object.assign(document.createElement('canvas'), { width: BOX, height: BOX }); s.ctx = s.input.getContext('2d'); s.ctx.fillRect(0, 0, BOX, BOX); s.data = new Uint8Array(BOX * BOX * 4); s.kinds = new Uint8Array(BOX * BOX);
     [s.task, s.delegate] = await create(ImageSegmenter, { runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false }, 'lib/selfie_multiclass.tflite', (t) => t.segment(s.input).close(), plain);
     return s;
   }
@@ -51,7 +51,7 @@ export class Segmenter {
     const W = still.width, H = still.height, r = 195 * pose.s, cx = W / 2 + pose.t[0], cy = H / 2 - pose.t[1] - 6 * pose.s, c = this.ctx;
     c.fillStyle = '#777'; c.fillRect(0, 0, BOX, BOX); c.drawImage(still, cx - r, cy - r, 2 * r, 2 * r, 0, 0, BOX, BOX);
     const out = this.task.segment(this.input), m = out.confidenceMasks.map((k) => k.getAsFloat32Array()), { data } = this;   // background, hair, body, face, clothes, other
-    for (let y = 0; y < BOX; y++) for (let x = 0, i = (BOX - 1 - y) * BOX * 4, j = y * BOX; x < BOX; x++, i += 4, j++) { data[i] = 255 * m[5][j]; data[i + 1] = 255 * m[1][j]; data[i + 2] = 255 * Math.min(1, m[2][j] + m[3][j]); data[i + 3] = 255 * m[4][j]; }
+    for (let y = 0; y < BOX; y++) for (let x = 0, i = (BOX - 1 - y) * BOX * 4, j = y * BOX; x < BOX; x++, i += 4, j++) { data[i] = 255 * m[5][j]; data[i + 1] = 255 * m[1][j]; data[i + 2] = 255 * Math.min(1, m[2][j] + m[3][j]); data[i + 3] = 255 * m[4][j]; let b = 0; for (let c = 1; c < 6; c++) if (m[c][j] > m[b][j]) b = c; this.kinds[i >> 2] = b; }
     out.close();
     this.crop = [(cx - r) / W, 1 - (cy + r) / H, 2 * r / W, 2 * r / H]; return data;
   }

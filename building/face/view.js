@@ -62,12 +62,12 @@ export function graphics(canvas) {
 }
 
 /** The row under the head: how far it's turned in each, in radians (the page shows the canvas mirrored, so the left side ends up on the left), and how much of the height the row takes. */
-export const SIDES = [Math.PI / 2, Math.PI / 4, -Math.PI / 4, -Math.PI / 2], ROW = 0.22, HEAT = 0.22;
+export const SIDES = [Math.PI / 2, Math.PI / 4, -Math.PI / 4, -Math.PI / 2], ROW = 0.22, HEAT = 0.25, HEAD = 24;
 /** The row of heat maps under that: the error from each side, then the difference from the average. */
 export const MAPS = [[Math.PI / 2, 1], [-Math.PI / 2, 1], [Math.PI / 2, 0], [-Math.PI / 2, 0]];
 /** Where the colours run out, in mm, for the difference (either way) and the error, and the colours. */
 export const MOST = [8, 4], COLOURS = [[[0.13, 0.4, 0.72], [0.9, 0.9, 0.88], [0.8, 0.25, 0.14]], [[0.95, 0.93, 0.87], [0.93, 0.6, 0.2], [0.5, 0.06, 0.22]]];
-const LABEL = 20;                                // pixels under each small view for its label
+const LABEL = 24;                                // pixels under each small view for its label
 export const turned = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
 const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -343,7 +343,7 @@ export class View {
 
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return; const d = this.gl.getPixelRatio();
-    this.gl.setSize(w, h, false); const low = Math.round(h * (ROW + HEAT)); Object.assign(this, { w, h, low, pad: w < 500 ? 50 : 0 }); this.row?.dispose(); this.row = new T.WebGLRenderTarget(Math.ceil(w / 4 * d) * 4, Math.ceil(low * d), { samples: 4 }); this.fresh = 0;
+    this.gl.setSize(w, h, false); const low = Math.round(h * (ROW + HEAT)); Object.assign(this, { w, h, low }); this.row?.dispose(); this.row = new T.WebGLRenderTarget(Math.ceil(w / 4 * d) * 4, Math.ceil(low * d), { samples: 4 }); this.fresh = 0;
     this.sheet.material.uniforms.map.value = this.row.texture;
   }
   /** Fit the head, and however much hair it has, into a space. */
@@ -354,14 +354,14 @@ export class View {
     if (offset) group.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler(offset[1], offset[0], 0, 'XYZ')));
   }
   draw(R) {
-    const { gl, w, h, low, pad, row } = this; if (!w) return; this.turn(this.head, R, this.offset);
+    const { gl, w, h, low, row } = this, free = Math.round(w * (1 - (this.side || 0))); if (!w) return; this.turn(this.head, R, this.offset);
     this.look.atlasMap.value = this.atlas[0].texture; this.glassLook.map.value = this.glass[0].texture; this.hairLook.map.value = this.locks[0].texture; this.hairMesh.visible = !!this.hairy && this.style !== 'mesh'; this.glassMesh.visible = !!this.glasses && this.style === 'photo';
-    gl.setClearColor(0, 0); gl.clear(); this.aim(w, h - low - pad); gl.setViewport(0, low, w, h - low - pad); gl.render(this.scene, this.camera);
+    gl.setClearColor(0, 0); gl.clear(); this.aim(free, h - low); gl.setViewport(0, low, free, h - low); gl.render(this.scene, this.camera);
     // The rows of small views. Draw one a frame, and keep the others.
     const wide = row.width / 4, d = row.height / low, gap = LABEL * d, heatTall = Math.round(row.height * HEAT / (ROW + HEAT)), solids = this.body.children.filter((m) => m !== this.heatMesh), was = solids.map((m) => m.visible);
     for (let k = 0; k < (this.fresh ? 1 : 8); k++) {
       const i = this.fresh ? this.fresh % 8 : k, heat = i > 3, y = heat ? 0 : heatTall, tall = heat ? heatTall : row.height - heatTall, [angle, which] = heat ? MAPS[i - 4] : [SIDES[i]];
-      row.viewport.set(i % 4 * wide, y, wide, tall); row.scissor.copy(row.viewport); row.scissorTest = true; gl.setRenderTarget(row); gl.clear(); const room = tall - gap - (heat ? 15 * d : 0); row.viewport.set(i % 4 * wide, y + gap, wide, room); gl.setRenderTarget(row);
+      row.viewport.set(i % 4 * wide, y, wide, tall); row.scissor.copy(row.viewport); row.scissorTest = true; gl.setRenderTarget(row); gl.clear(); const room = tall - gap - (heat ? HEAD * d : 0); row.viewport.set(i % 4 * wide, y + gap, wide, room); gl.setRenderTarget(row);
       if (heat) { solids.forEach((m) => { m.visible = false; }); this.heatMesh.visible = true; this.which.value = which; } this.turn(this.head, turned(angle)); this.aim(wide, room, true); gl.render(this.scene, this.camera); if (heat) { solids.forEach((m, j) => { m.visible = was[j]; }); this.heatMesh.visible = false; }
     }
     this.fresh++; gl.setRenderTarget(null); gl.setViewport(0, 0, w, low); gl.render(this.sheetScene, this.camera); gl.setViewport(0, 0, w, h);

@@ -8,13 +8,14 @@ import { Hair, STRANDS } from './hair.js';
 import { Light } from './light.js';
 import { Segmenter, create } from './segment.js';
 import { Habits } from './refine.js';
+import { cut } from './guess.js';
 import { bytes, forget, onProgress } from './load.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement, stage = $('stage'), video = $('video'), seen = $('seen'), map = $('map');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const css = (name) => getComputedStyle(root).getPropertyValue(name).trim();
-const ETA = 3, LIMIT = 60;                       // trust in the average face; most views to use
+const ETA = { real: 10, made: 1 }, WIDE = 30, LIMIT = 60;   // trust in the average face with the slider half way, the best value on photos of scanned people and on made-up faces; what the slider's ends multiply it by; most views to use
 
 let model, fitter, view, field, light, landmarker, segmenter, detector, ready;
 let mode = 'idle', person = null, truth, meanError, error, W = 640, H = 480, f = 560;
@@ -52,7 +53,7 @@ function loadModel() {
     const [buf, marks, ao] = await Promise.all([bytes('model.bin.gz'), bytes('landmarks.json').then((b) => JSON.parse(text(b))), bytes('ao.bin')]);
     // Some servers unpack .gz files on the way, so look at the first bytes before unpacking.
     const open = async (b) => (b[0] === 0x1f && b[1] === 0x8b ? gunzip(b) : b.buffer), packed = await open(buf); fine.start = async () => { const h = await open(await bytes('habits.bin.gz')); forget('habits.bin.gz'); fine.open(packed, marks, h); }; model = parseModel(packed); forget('model.bin.gz');
-    fitter = new Fitter(model, marks, { eta: ETA }); field = new Field(model, fitter); light = new Light(model, field.eyes); hair = new Hair(model); parts = [model, ao, field.eyes]; await openView();
+    fitter = new Fitter(model, marks, { eta: ETA.real }); field = new Field(model, fitter); light = new Light(model, field.eyes); hair = new Hair(model); parts = [model, ao, field.eyes]; await openView();
     raw = new Float32Array(model.nex); cover = new Float32Array(fitter.n).fill(1); weights = new Float32Array(model.nex); shown = new Float64Array(model.nid); goal = new Float64Array(model.nid);
     for (const k of ['out', 'true', 'local', 'localGoal']) verts[k] = new Float32Array(model.nv * 3);
     for (const k of ['err', 'apart', 'off']) verts[k] = new Float32Array(model.nv); verts.normal = new Float32Array(model.nv * 3); verts.errGoal = new Float32Array(model.nv); verts.shift = new Float32Array(model.nv * 2);
@@ -81,30 +82,83 @@ const preload = () => ['model.bin.gz', 'lib/vision_wasm_internal.wasm', 'lib/fac
 /* ---------- the finer fit, in the background ---------- */
 // Everything still works without it, only less accurately.
 const fine = {
-  worker: null, habits: null, x: null, run: 0, seen: [], grab: document.createElement('canvas'),
+  worker: null, habits: null, x: null, run: 0, scale: 1, seen: [], grab: document.createElement('canvas'),
   async load() { if (fine.worker || fine.failed) return; try { await fine.start(); } catch (e) { fine.failed = true; console.warn('No finer fit:', e); } },
   open(packed, marks, habits) {
     const w = new Worker(new URL('./refine-worker.js', import.meta.url), { type: 'module' }); w.onerror = (e) => { console.warn('Finer fit stopped:', e.message); fine.failed = true; fine.worker = null; fitter.held = false; };
-    w.onmessage = ({ data }) => { if (!data.ready && data.run === fine.run) fine.take(data); }; w.postMessage({ type: 'start', model: packed, marks, habits, at: field.at, points: field.points }); fine.habits = new Habits(habits); fine.none = new Float64Array(fine.habits.K + fine.habits.nu); fine.worker = w; fine.reset();
+    w.onmessage = ({ data }) => { if (!data.ready && data.run === fine.run) fine.take(data); }; w.postMessage({ type: 'start', model: packed, marks, habits, at: field.at, points: field.points }); fine.habits = new Habits(habits); fine.none = new Float64Array(fine.habits.K); fine.worker = w; fine.reset();
   },
-  reset() { fine.x = null; fine.seen = []; fine.worker?.postMessage({ type: 'reset', run: ++fine.run, prior: fine.prior() }); },
-  prior: () => (+$('eta').value) ** 2 / ETA,
+  reset() { polish.stop(); fine.x = null; fine.scale = 1; fine.seen = []; fine.worker?.postMessage({ type: 'reset', run: ++fine.run, prior: fine.prior() }); },
+  prior: () => WIDE ** (2 * $('eta').value - 1),
   /** Take the detector's habits out of the landmarks. */
   correct(p) { if (!fine.habits || !fitter.pose) return p; const b = fine.habits.bias(fitter.pose.R, fine.x || fine.none), { s } = fitter.pose, q = Float64Array.from(p); for (let i = 0; i < q.length; i++) q[i] -= b[i] * s; return q; },
   /** Send a view over, if it's sharp and from a new angle. */
   offer(p, speed) {
     if (!fine.worker || fine.seen.length >= 24 || speed > 25 || busy() || fitter.rms > 6) return; const { R, s, t } = fitter.pose, [yaw, tip] = angles(R); if (fine.seen.some((a) => Math.hypot(a[0] - yaw, a[1] - tip) < 7)) return; fine.seen.push([yaw, tip]); fine.left = -1;
     const r = 112 * s, k = Math.min(1, 2 / s), c = fine.grab, side = c.width = c.height = Math.round(2 * r * k), x0 = Math.round(W / 2 + t[0] - r), y0 = Math.round(H / 2 - t[1] - r), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#888'; g.fillRect(0, 0, side, side); g.drawImage(still, x0, y0, side / k, side / k, 0, 0, side, side);
-    const d = g.getImageData(0, 0, side, side).data, grey = new Uint8Array(side * side), skin = segmenter?.crop ? new Uint8Array(segmenter.data.length / 4) : null; for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1; if (skin) for (let i = 0; i < skin.length; i++) skin[i] = segmenter.data[i * 4 + 2];
-    fine.worker.postMessage({ type: 'view', run: fine.run, p, w: Float32Array.from(raw), f, keep: Float32Array.from(cover), skin: { grey, w: side, h: side, x: x0 + 0.5 / k - W / 2, y: H / 2 - y0 - 0.5 / k, k, sigma: 2.6 * s * k }, mask: skin && { skin, crop: [...segmenter.crop], W, H } }, [grey.buffer]);
+    const d = g.getImageData(0, 0, side, side).data, grey = new Uint8Array(side * side), skin = segmenter?.crop ? new Uint8Array(segmenter.data.length / 4) : null; polish.see(p, yaw, tip); for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1; if (skin) for (let i = 0; i < skin.length; i++) skin[i] = segmenter.data[i * 4 + 2];
+    fine.worker.postMessage({ type: 'view', run: fine.run, p, w: Float32Array.from(raw), f, keep: Float32Array.from(cover), skin: { grey, w: side, h: side, x: x0 + 0.5 / k - W / 2, y: H / 2 - y0 - 0.5 / k, k, sigma: 2.6 * s * k }, mask: skin && { skin, kinds: segmenter.kinds.slice(), crop: [...segmenter.crop], W, H } }, [grey.buffer]);
   },
   /** A better face has arrived. */
-  take({ x, soft, marks, err, left, patches }) { fine.x = x; fine.left = left; fine.patches = patches; goal = Float64Array.from(x.subarray(0, model.nid)); fitter.alpha = Float64Array.from(goal); fitter.d.set(marks); fitter.held = true; verts.localGoal.set(soft); field.error(verts.errGoal, err); heat(); settle = 40; },
+  take(d) { const { x, scale, soft, marks, err, left, patches } = d; if (d.last) { polish.step(d); if (polish.old) return; } fine.now = d; fine.show(d); },
+  show({ x, scale, soft, marks, err, left, patches }) { fine.x = x; fine.scale = scale; fine.left = left; fine.patches = patches; goal = Float64Array.from(x.subarray(0, model.nid)); fitter.alpha = Float64Array.from(goal); fitter.d.set(marks); fitter.held = true; verts.localGoal.set(soft); field.error(verts.errGoal, err); heat(); settle = 40; },
 };
+
+/* ---------- the second stage, once you keep the face ---------- */
+// The contours of the face, and a guess from a network that recognises people, go into the same equations.
+const polish = {
+  worker: null, faces: [], id: 0, sheets: [448, 224, 112].map((n) => Object.assign(document.createElement('canvas'), { width: n, height: n })),
+  /** Keep a small copy of the face from each view. Start fetching the network once there are a few, so it's there in time. */
+  see(p, yaw, tip) { polish.faces.push({ off: Math.hypot(yaw, tip), data: cut(still, p, fitter.index, polish.sheets) }); if (polish.faces.length === 3) polish.wake(); },
+  wake() {
+    if (polish.worker || polish.broken) return; const w = polish.worker = new Worker(new URL('./guess.js', import.meta.url), { type: 'module', name: 'guess' }), give = (why) => { console.warn('No guess:', why); polish.broken = true; polish.close(); polish.tell?.({ failed: true }); };
+    w.onerror = (e) => give(e.message); w.onmessage = ({ data }) => { if (data.failed) give(data.failed); else { if (data.progress !== undefined) polish.loaded = data.progress; polish.tell?.(data); } }; w.postMessage({});
+  },
+  close() { polish.worker?.terminate(); polish.worker = null; },
+  stop() { polish.id++; polish.faces = []; polish.before = polish.after = polish.old = polish.tell = null; $('moved').hidden = $('compare').hidden = true; polish.part = 0; polish.text = ''; polish.close(); },
+  get able() { return !person && fine.worker && fine.x && fine.seen.length > 2; },
+  async start() {
+    const id = ++polish.id; polish.before = polish.after = null; $('compare').hidden = $('moved').hidden = true; polish.bar(0, 'Starting…'); const on = () => id === polish.id;
+    while (fine.left !== 0 && fine.worker) { polish.bar(0.02, 'Waiting for stage one…'); await new Promise((d) => setTimeout(d, 150)); if (!on()) return; }
+    polish.before = fine.now; polish.wake(); const faces = [...polish.faces].sort((a, b) => a.off - b.off).slice(0, 8).map((v) => v.data);
+    const guess = polish.worker ? await new Promise((done) => {
+      const late = setTimeout(() => { console.warn('No guess: too slow'); done(null); }, 90000), end = (v) => { clearTimeout(late); done(v); };
+      polish.tell = (d) => { if (!on()) end(null); else if (d.failed) end(null); else if (d.guess) end(d.guess); else if (d.read) polish.bar(0.35 + 0.25 * d.read / d.of, `Reading your face: photo ${d.read} of ${d.of}`); else if (d.progress !== undefined) polish.bar(0.05 + 0.3 * d.progress, `Fetching the face network: ${Math.round(d.progress * 100)}%`); };
+      polish.bar(0.05 + 0.3 * (polish.loaded || 0), 'Fetching the face network…'); polish.worker.postMessage({ faces });
+    }) : null;
+    if (!on()) return; polish.tell = null; polish.close(); polish.guessed = !!guess; polish.bar(0.62, 'Refining: finding the edges of your face'); fine.left = -1; fine.worker?.postMessage({ type: 'finish', run: fine.run, guess });
+  },
+  /** One more round is done. */
+  step(d) {
+    const n = d.last - d.left; polish.bar(0.62 + 0.38 * n / d.last, `Refining: round ${n} of ${d.last}`); if (d.left) return; polish.after = d; const a = polish.face(polish.before), b = polish.face(d); const gap = polish.gap(a, b);
+    polish.bar(1, 'Refined'); $('moved').textContent = `Your skin moved in or out by ${gap[0].toFixed(1)} mm on average, and ${gap[1].toFixed(1)} mm at most.${polish.guessed ? '' : ' The face network didn’t load, so this used the edges alone.'}`; $('moved').hidden = $('compare').hidden = false; say(''); document.querySelector('[name=stage2][value=after]').checked = true;
+  },
+  /** How far apart two faces are in or out, once one is moved, turned and sized to fit the other. In mm, on average and at most. */
+  gap(a, b) {
+    const A = new Float64Array(64), at = (f, v) => [f[v * 3], f[v * 3 + 1], f[v * 3 + 2] - 60], rows = ([x, y, z]) => [[1, 0, 0, 0, z, -y, x], [0, 1, 0, -z, 0, x, y], [0, 0, 1, y, -x, 0, z]], n = 7, c = model.mean, front = Array.from(field.points).filter((v) => c[v * 3 + 2] > 40 && Math.hypot(c[v * 3] / 65, (c[v * 3 + 1] + 5) / 75) < 1); let sum = 0, most = 0;
+    for (const v of front) { const p = at(a, v), q = at(b, v); rows(p).forEach((r, k) => { for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i * 8 + j] += r[i] * r[j]; A[i * 8 + 7] += r[i] * (q[k] - p[k]); } }); }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (j !== i) { const h = A[j * 8 + i] / A[i * 8 + i]; for (let k = i; k < 8; k++) A[j * 8 + k] -= h * A[i * 8 + k]; }
+    for (const v of front) { const p = at(a, v), q = at(b, v), g = Math.abs(rows(p).reduce((t, r, k) => t + verts.normal[v * 3 + k] * (q[k] - p[k] - r.reduce((s, c, i) => s + c * A[i * 8 + 7] / A[i * 8 + i], 0)), 0)); sum += g; most = Math.max(most, g); } return [sum / front.length, most];
+  },
+  face({ x, scale, soft }) { model.setIdentity(x.subarray(0, model.nid)); const v = Float32Array.from(model.neutral, (c, i) => (c + soft[i]) * scale); model.setIdentity(shown); return v; },
+  bar(part, text) { polish.part = part; polish.text = text; stages(); },
+  flip(after) { polish.old = !after; const d = after ? polish.after : polish.before; if (d) fine.show({ ...d, left: 0 }); },
+};
+document.querySelectorAll('[name=stage2]').forEach((r) => r.addEventListener('change', () => polish.flip(r.value === 'after')));
+
+const narrow = matchMedia('(max-width: 700px)');
+/** Which stage is running, and how far along it is. */
+function stages() {
+  const one = mode !== 'frozen', n = fitter?.views.length || 0, done = !one && polish.part === 1, put = (k, now, over, part, text) => {
+    const li = $(`step${k}`); li.classList.toggle('done', over); if (now) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); li.style.setProperty('--p', part); const t = li.children[1]; if (t.textContent !== text) t.textContent = text; };
+  const second = done && polish.guessed; if (second !== stages.second) { stages.second = second; $('eta-name').textContent = second ? 'Trust in the guessed face' : 'Trust in the average face'; $('eta-say').textContent = second ? 'In stage two, the network’s guess takes the average face’s place. Move it left and the fit goes by what it measured. Move it right and it stays closer to the guess.' : 'Move it left and the fit believes every landmark, so mistakes turn into odd features. Move it right and everyone starts to look average.'; }
+  put(1, one, !one, one ? Math.min(1, n / 18) : 1, `Turn your head: ${n} view${n === 1 ? '' : 's'}`);
+  put(2, !one && polish.part > 0 && !done, done, one ? 0 : polish.part, one ? (person ? 'Needs your camera' : 'Press Keep this face') : polish.text || (person ? 'Needs your camera' : 'Needs a few more views'));
+}
 
 /* ---------- starting and stopping ---------- */
 function reset() {
-  fine.reset(); cover.fill(1); raw.fill(0); fitter.reset(); fitter.eta = (+$('eta').value) ** 2; goal.fill(0); shown.fill(0); weights.fill(0); model.setIdentity(shown);
+  fine.reset(); cover.fill(1); raw.fill(0); fitter.reset(); fitter.eta = (person ? ETA.made : ETA.real) * fine.prior(); goal.fill(0); shown.fill(0); weights.fill(0); model.setIdentity(shown);
   verts.local.fill(0); verts.localGoal.fill(0); field.error(verts.errGoal); verts.err.set(verts.errGoal); view.spreadTo(verts.err, 1, 'err'); view.setShape(model.neutral); view.clear(); light.reset(); hair.reset(); hairShown = 0; glasses = glassesShown = 0; view.setGlasses(0); painted = -9; settle = 0; paint = null; view.offset = [0, 0]; spin = 0; error = meanError = undefined; lost = 0; lastVideo = -1; verts.apart.fill(0); verts.localGoal.fill(0); view.setHeat(verts.apart, verts.errGoal);
 }
 function setMode(m) {
@@ -151,7 +205,7 @@ async function startMadeUp() {
   try {
     await loadModel(); if (id !== run) return;
     reset(); W = 960; H = 720; f = 820; clock = 0;
-    glasses = 0; person = new Person(fitter, (Math.random() * 1e9) | 0);
+    glasses = 0; person = new Person(fitter, (Math.random() * 1e9) | 0); fitter.eta = ETA.made * fine.prior();
     model.setIdentity(person.alpha); truth = Float32Array.from(model.neutral); view.setTruth(truth); view.useVideo(still); still.width = W; still.height = H; view.useMask(null);
     model.setIdentity(shown); meanError = shapeError(model.neutral, truth);
     pick('shape'); setMode('made-up'); say('Watch the fit settle as the head turns');
@@ -160,7 +214,7 @@ async function startMadeUp() {
 
 function keep() {
   if (mode === 'frozen') { if (person) startMadeUp(); else startCamera(); return; }
-  stopCamera(); weights.fill(0); setMode('frozen'); spin = calm ? 0 : 1; clock = 0; say(person ? 'Drag to turn the head' : 'The camera is off. Drag to turn the head');
+  stopCamera(); weights.fill(0); setMode('frozen'); spin = calm ? 0 : 1; clock = 0; say(person ? 'Drag to turn the head' : 'The camera is off. Drag to turn the head'); if (polish.able) polish.start();
 }
 
 /* ---------- each frame ---------- */
@@ -182,7 +236,7 @@ function learn() {
 function settled() { field.carry(fitter.d, 3, verts.localGoal); field.error(verts.errGoal); heat(); }
 /** The heat maps: how far the face is from the average one, outwards or inwards, and how far off it is or may be. */
 function heat() {
-  model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => x + verts.localGoal[i]), { mean } = model, n = verts.normal; model.setIdentity(shown);
+  model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale), { mean } = model, n = verts.normal; model.setIdentity(shown);
   for (let i = 0, j = 0; i < model.nv; i++, j += 3) verts.apart[i] = (v[j] - mean[j]) * n[j] + (v[j + 1] - mean[j + 1]) * n[j + 1] + (v[j + 2] - mean[j + 2]) * n[j + 2];
   view.setHeat(verts.apart, person && truth ? gaps(v, truth, verts.off) : verts.errGoal);
 }
@@ -262,7 +316,7 @@ function painting() {
   view.bake(pose, [W, H], f, { rate: (few ? 0.35 : 1) * Math.exp(-((speed / 30) ** 2)), hold: few ? 0.25 : 1, light: light.rows, skin: light.skin, lids: [blink('L'), blink('R')], lips: Math.max(0.03, 1 - 3 * open), glasses: glasses > 0.35, hair: hairy && hair.ready && Math.exp(-((speed / 25) ** 2)) });
 }
 
-function measure() { model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => x + verts.localGoal[i]); error = shapeError(v, truth); model.setIdentity(shown); }
+function measure() { model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale); error = shapeError(v, truth); model.setIdentity(shown); }
 function madeUpFrame(dt) {
   clock += dt; const t = clock, grow = Math.min(1, t / 4);
   const R = euler(0.8 * grow * Math.sin(t * 0.7), 0.3 * grow * Math.sin(t * 0.43 + 1), 0.1 * Math.sin(t * 0.31));
@@ -310,9 +364,9 @@ function frame(now) {
   hairShown += Math.min(1, dt * 3) * ((hair.amount > 0.05 ? 1 : 0) - hairShown); view.showHair(hairShown);
   if (sim) drawSeen(...sim);
   if (spin && !drag) { clock += dt; view.offset[0] += (0.6 * Math.sin(clock * 0.7) - view.offset[0]) * Math.min(1, dt * 3); }   // sway, and stay where the face was seen
-  view.draw(mode === 'frozen' || !fitter.pose ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : fitter.pose.R);
+  view.side = narrow.matches && mode !== 'frozen' ? 0.27 : 0; view.draw(mode === 'frozen' || !fitter.pose ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : fitter.pose.R);
   if (tick++ % 6 === 0) {
-    drawMap();
+    drawMap(); stages();
     $('views').textContent = fitter.views.length; $('rms').textContent = fitter.rms ? `${fitter.rms.toFixed(1)} mm` : '–';
     $('err').textContent = error ? `${error.toFixed(1)} mm` : '–'; $('err-note').textContent = meanError ? `The average face is ${meanError.toFixed(1)} mm off` : '';
   }
@@ -325,12 +379,15 @@ function pick(s) { document.querySelector(`[name=style][value=${s}]`).checked = 
 document.querySelectorAll('[name=style]').forEach((r) => r.addEventListener('change', () => setStyle(r.value)));
 $('start').addEventListener('click', () => { person = null; startCamera(); });
 $('made').addEventListener('click', startMadeUp); $('freeze').addEventListener('click', keep);
-$('again').addEventListener('click', () => { if (mode === 'made-up' || (mode === 'frozen' && person)) startMadeUp(); else if (mode === 'camera') reset(); else startCamera(); });
+$('again').addEventListener('click', () => { usual(); if (mode === 'made-up' || (mode === 'frozen' && person)) startMadeUp(); else if (mode === 'camera') reset(); else startCamera(); });
 $('leave').addEventListener('click', () => { run++; stopCamera(); setMode('idle'); say(''); });
 $('eta').addEventListener('input', () => {
-  const v = +$('eta').value; $('eta-out').textContent = (v * v).toFixed(v < 3 ? 1 : 0);
-  if (fitter?.views.length) { fitter.eta = v * v; if (fitter.held) { fine.worker?.postMessage({ type: 'prior', prior: fine.prior() }); return; } goal = fitter.solve(); settled(); settle = 40; if (truth && person) measure(); }
+  $('eta-out').textContent = (+$('eta').value).toFixed(2);
+  if (fitter?.views.length) { fitter.eta = (person ? ETA.made : ETA.real) * fine.prior(); if (fitter.held) { fine.worker?.postMessage({ type: 'prior', prior: fine.prior() }); return; } goal = fitter.solve(); settled(); settle = 40; if (truth && person) measure(); }
 });
+/** Put the slider back where it tested best. */
+function usual() { if (+$('eta').value !== 0.5) { $('eta').value = 0.5; $('eta').dispatchEvent(new Event('input')); } }
+$('eta-back').addEventListener('click', usual);
 const sized = new ResizeObserver(() => view?.resize());
 function listen(head) {
   head.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; spin = 0; head.setPointerCapture(e.pointerId); });
@@ -351,4 +408,4 @@ addEventListener('pagehide', stopCamera);
 const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join()})`; ['apart', 'error'].forEach((k, i) => { $(`${k}-scale`).style.background = `linear-gradient(90deg,${COLOURS[i].map(rgb).join()})`; });
 $('apart-low').textContent = `−${MOST[0]}`; $('apart-high').textContent = `+${MOST[0]} mm`; $('error-high').textContent = `${MOST[1]}+ mm`;
 requestAnimationFrame(frame);
-window.demo = { source, get fitter() { return fitter; }, get view() { return view; }, get light() { return light; }, get hair() { return hair; }, get glasses() { return glasses; }, get segmenter() { return segmenter; }, get error() { return error; }, get meanError() { return meanError; }, get mode() { return mode; }, get detector() { return detector; }, fine, face() { model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => x + verts.localGoal[i]); model.setIdentity(shown); return v; } };
+window.demo = { source, get fitter() { return fitter; }, get view() { return view; }, get light() { return light; }, get hair() { return hair; }, get glasses() { return glasses; }, get segmenter() { return segmenter; }, get error() { return error; }, get meanError() { return meanError; }, get mode() { return mode; }, get detector() { return detector; }, fine, face() { model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale); model.setIdentity(shown); return v; } };

@@ -29,22 +29,26 @@
   </header>
 
   <section id="stage" data-mode="idle" aria-label="3D face demo">
-    <div class="pane left"><span class="tag" id="left-label">Your camera</span>
+    <ol id="steps" aria-label="The two stages"><li id="step1"><b>Stage one</b><span></span><i></i></li><li id="step2"><b>Stage two</b><span></span><i></i></li></ol>
+    <div class="pane left"><div class="top"><span class="tag" id="left-label">Your camera</span></div>
       <div class="mirror"><video id="video" playsinline muted></video><canvas id="seen" aria-hidden="true"></canvas></div></div>
-    <div class="pane right"><span class="tag">The model’s fit</span>
-      <canvas id="head" tabindex="0" role="img" aria-label="3D head, with side views and heat maps under it. Drag, or use the arrow keys, to turn it."></canvas>
-      <ul class="sides" aria-hidden="true"><li>Left side</li><li>Half left</li><li>Half right</li><li>Right side</li></ul>
-      <div class="maps"><div><span>From the average face</span><p><i id="apart-low"></i><b id="apart-scale"></b><i id="apart-high"></i></p></div><div><span id="error-label">Expected error</span><p><i>0</i><b id="error-scale"></b><i id="error-high"></i></p></div></div>
+    <div class="pane right"><div class="top"><span class="tag">The model’s fit</span>
       <fieldset class="seg"><legend class="sr">How to draw the head</legend>
         <label><input type="radio" name="style" value="photo" checked><span>Photo</span></label><label><input type="radio" name="style" value="shape"><span>Shape</span></label><label><input type="radio" name="style" value="mesh"><span>Mesh</span></label>
       </fieldset></div>
+      <div class="view">
+      <canvas id="head" tabindex="0" role="img" aria-label="3D head, with side views and heat maps under it. Drag, or use the arrow keys, to turn it."></canvas>
+      <ul class="sides" aria-hidden="true"><li>Left side</li><li>Half left</li><li>Half right</li><li>Right side</li></ul>
+      <div class="maps"><div><span>From the average face</span><p><i id="apart-low"></i><b id="apart-scale"></b><i id="apart-high"></i></p></div><div><span id="error-label">Expected error</span><p><i>0</i><b id="error-scale"></b><i id="error-high"></i></p></div></div></div></div>
     <div class="welcome">
       <button class="btn primary" id="start" type="button">Use my camera</button>
       <button class="btn" id="made" type="button">Try a made-up face</button>
       <p>Your video stays on this device. Nothing is uploaded or saved.</p>
     </div>
     <p id="hint" role="status" aria-live="polite"></p>
+    <fieldset id="compare" hidden><legend class="sr">Compare the face after each stage</legend><label><input type="radio" name="stage2" value="before"><span>After stage one</span></label><label><input type="radio" name="stage2" value="after" checked><span>After stage two</span></label></fieldset>
   </section>
+  <p id="moved" role="status" hidden></p>
   <p class="small" id="simple" hidden>Your browser isn’t giving this page 3D graphics, so it’s drawing a simpler head, without glasses. Closing the browser completely and opening it again often brings the full version back.</p>
 
   <section class="panel" aria-label="Controls and readings">
@@ -56,21 +60,42 @@
       <div><dt>Time to update</dt><dd id="ms">–</dd></div>
       <div class="sim"><dt>Error in the face</dt><dd id="err">–</dd><small id="err-note"></small></div>
     </dl>
-    <div class="eta"><label for="eta">Trust in the average face <output id="eta-out" for="eta">3</output></label><input id="eta" type="range" min="0.1" max="14" step="0.05" value="1.732"><p>Move it left and the fit believes every landmark, so mistakes turn into odd features. Move it right and everyone starts to look average.</p></div>
+    <div class="eta"><label for="eta"><span id="eta-name">Trust in the average face</span> <output id="eta-out" for="eta">0.50</output></label><input id="eta" type="range" min="0" max="1" step="0.01" value="0.5" list="eta-best" aria-describedby="eta-say"><datalist id="eta-best"><option value="0.5"></option></datalist><p class="ends" aria-hidden="true"><span>0</span><button type="button" id="eta-back">0.5 tested best</button><span>1</span></p><p id="eta-say">Move it left and the fit believes every landmark, so mistakes turn into odd features. Move it right and everyone starts to look average.</p></div>
   </section>
 
   <section class="text">
     <h2>How it works</h2>
+    <figure class="method" aria-labelledby="method-says">
+      <p class="key" aria-hidden="true"><span class="then">From the 2008 paper</span><span>Added since</span></p>
+      <section><h3>Stage one: turn your head</h3>
+        <div class="two"><div class="step then"><b>Points on your face</b>A detector finds them in each frame.</div><div class="step"><b>How far to trust each one</b>Less if glasses, hair or a beard cover it.</div></div>
+        <div class="step then"><b>Shape-Update</b>Each view adds to a running total, and the face is solved from the total. The average face fills in what no view has shown.</div>
+        <div class="step"><b>Skin patches</b>300 small spots followed across up to 24 of the best views, in the background.</div>
+        <p class="gives">A face that improves as you move</p></section>
+      <section><h3>Stage two: refine</h3>
+        <div class="two"><div class="step"><b>Edges</b>Where your nose, cheeks and jaw stand out against what’s behind them.</div><div class="step"><b>A first guess at your face</b>From a network that recognises people. It takes the average face’s place.</div></div>
+        <div class="step then"><b>The same equations</b>Solved for six more rounds, with everything above in them.</div>
+        <p class="gives">The finished face</p></section>
+      <figcaption id="method-says">How the page builds a face. The equations are the ones from 2008. What’s new is what goes into them.</figcaption>
+    </figure>
     <p>One photo can’t tell you how far a nose sticks out. But faces aren’t arbitrary shapes. If you’ve measured enough of them, you can describe a new one as the average face plus a set of typical differences, each turned up or down. That’s a 3D morphable model, and it means a face comes down to 50 numbers here.</p>
     <p>A detector finds points on your face in each frame. The page works out which way your head is facing, then asks which 50 numbers would put the model’s points where yours are. A front view says a lot about width and very little about depth. When you turn, that changes, so each new pose fills in something the others missed.</p>
     <p>The part from my research is how the views are combined. Each one is added to a running total, a small table of numbers, and the face is solved from the total. The table never grows, so the sixtieth view costs the same as the first. The method doesn’t need to see the same points in every view, either.</p>
     <div class="maths" role="img" aria-label="Alpha equals the inverse of, the sum over views of Q transpose Q plus n eta times the identity, times the sum over views of Q transpose y">α = ( Σ Q<sub>i</sub><sup>T</sup>Q<sub>i</sub> + nηI )<sup>−1</sup> Σ Q<sub>i</sub><sup>T</sup>y<sub>i</sub></div>
-    <p class="small">α is the face, Q<sub>i</sub> is how the model’s points move in view i, y<sub>i</sub> is where your points are, n is the number of views and η is the slider above.</p>
+    <p class="small">α is the face, Q<sub>i</sub> is how the model’s points move in view i, y<sub>i</sub> is where your points are, n is the number of views and η is how far to trust the average face. The slider above sets it, on a scale where 0.5 is what worked best in my tests.</p>
 
     <h2>A second look, at your skin</h2>
     <p>The running total is quick, so it’s what you see while you move. But the landmark detector makes the same mistakes over and over. It might put the corner of your mouth 2 mm too high in every frame, and then more frames don’t help. So there’s a second fit that runs in the background, on up to 24 of the best views. It does two things differently.</p>
     <p><b>It knows the detector’s habits.</b> I ran the detector on 320 made-up people whose true shape I knew, from about a dozen angles each, and measured how far off every landmark was. Some of that error is the same for everybody and changes as the head turns. Some depends on the shape of the face. The page takes those parts out. What’s left differs from person to person, so the fit works that out along with your face.</p>
     <p><b>It follows the skin itself.</b> Pores, freckles and creases are good markers, and they don’t depend on the detector. The page follows 300 small patches, each about 9 mm across, from one view to the next. If its idea of your face is slightly wrong, the patches drift as you turn, and the fit changes the shape and the head poses until they line up. This is what brings the error under a millimetre. It needs a sharp picture and decent light. The made-up face on this page is drawn without a camera, so it only gets the quick fit.</p>
+
+    <h2>Stage two: refine</h2>
+    <p>When you press Keep this face, the camera stops and the page takes a closer look at the views it has. Two new things go into the same equations.</p>
+    <p><b>Edges.</b> Where your cheek or the side of your nose turns away from the camera, the picture has an edge. The page works out where the model’s edges would be in each view, looks for the nearest real one, and adds the distance between them as another row. Edges say a lot about the jaw and the nose, where the detector’s points are weakest. Edges next to hair or glasses are left out.</p>
+    <p><b>A better starting face.</b> In 2008, anything the views couldn’t show came from the average face. Now a small network that was trained to recognise people looks at up to eight of your views, and a simple linear map turns its 128 numbers into a guess at your 50. That guess takes the average face’s place, held only as tightly as it deserves. I learnt the map from 7,007 made-up people, and corrected it with openly licensed photos so it works on real ones.</p>
+    <div class="maths" role="img" aria-label="The prior term changes from alpha squared to the distance between alpha and the guess mu, weighted by P">η‖α‖² &nbsp;becomes&nbsp; η(α − μ)<sup>T</sup>P(α − μ)</div>
+    <p class="small">μ is the guess and P is how far to trust each part of it. With μ = 0 and P = I it’s the 2008 equation again.</p>
+    <p>I checked both stages on photos of ten people who have also been 3D scanned, from the NoW benchmark, with the size of each face matched to its scan. With eight photos of a person, the error went from 0.99 mm after stage one to 0.87 mm after stage two. With up to 24 it went from 0.83 to 0.77 mm. Those are the people I tuned it on, so expect a little worse. Ten more are set aside for a final test I haven’t run yet.</p>
 
     <h2>Glasses, beards and the far side of your head</h2>
     <p>The paper has a property that turns out to matter a lot here. Because each view only adds to a total, a view can leave points out, and nothing has to be guessed in their place. In the paper that’s a yes or no for each point. Here it’s a weight between 0 and 1, worked out again for every view.</p>
@@ -108,7 +133,7 @@
     <div class="scroll"><table><thead><tr><th scope="col">What the camera got</th><th scope="col">Size matched</th><th scope="col">Size not matched</th></tr></thead>
       <tbody><tr><th scope="row">24 sharp views</th><td>0.65&nbsp;mm</td><td>0.83&nbsp;mm</td></tr><tr><th scope="row">24 slightly blurred, grainy views</th><td>0.79&nbsp;mm</td><td>1.02&nbsp;mm</td></tr><tr><th scope="row">24 blurred, very grainy views</th><td>0.89&nbsp;mm</td><td>1.15&nbsp;mm</td></tr><tr><th scope="row">6 sharp views</th><td>0.83&nbsp;mm</td><td>1.03&nbsp;mm</td></tr></tbody></table></div>
     <p>These are still made-up people. Their faces come from the same model that fits them, plus bumps it can’t make, and a render is kinder than a webcam. The detector’s habits were learnt from renders too.</p>
-    <p><b>Real faces are harder, and this isn’t good enough on them yet.</b> I’ve started testing on the NoW benchmark, which has phone photos of 20 people along with 3D scans of them. In the first run, using all the photos of a person together, adding up landmarks came out 1.34 mm off. The average face was 1.50 mm off. The second look at the skin made it worse, at 1.68 mm. I’m working on why, and I’ll put the results here.</p>
+    <p><b>Real faces are harder.</b> The NoW benchmark has phone photos of 20 people along with 3D scans of them. In my first run, using all the photos of a person together, adding up landmarks came out 1.34 mm off, and the average face 1.50 mm off. The second look at the skin made it worse, at 1.68 mm, because it believed the landmarks and the expression scores in the wrong proportions. I’ve since set those weights on ten of the people. For those ten, with up to 24 photos each, stage one is now 0.83 mm off and stage two 0.77 mm. The other ten are set aside for a final test.</p>
     <p>To see what the additions are worth, I made the faces harder. They have bumps the model can’t make, glasses that pull nearby points 3 mm towards the frame, or a beard that puts the jaw 8 mm out. This test uses made-up landmarks and only the quick fit, and it’s the error after 20 views.</p>
     <div class="scroll"><table><thead><tr><th scope="col">Made-up face</th><th scope="col">Every point equal</th><th scope="col">With weights</th><th scope="col">Weights and corrections</th></tr></thead>
       <tbody><tr><th scope="row">No glasses or beard</th><td>1.2&nbsp;mm</td><td>1.2&nbsp;mm</td><td>1.0&nbsp;mm</td></tr><tr><th scope="row">Glasses</th><td>1.5&nbsp;mm</td><td>1.3&nbsp;mm</td><td>1.2&nbsp;mm</td></tr><tr><th scope="row">Beard</th><td>1.7&nbsp;mm</td><td>1.3&nbsp;mm</td><td>1.2&nbsp;mm</td></tr></tbody></table></div>
@@ -121,7 +146,7 @@
       <li>Beards are painted on the skin, so a short one looks right and a long one stops at the chin.</li>
       <li>Hair is one surface, so gaps, buns and loose curls get smoothed over. Dark hair against a dark background can be missed.</li>
       <li>Very thin or clear frames can be missed, and then they end up on the skin. Strong reflections in the lenses can too.</li>
-      <li>Most of the accuracy figures are from rendered people. The first tests on real faces came out a lot worse.</li>
+      <li>Most of the accuracy figures are from rendered people. Real faces come out worse.</li>
       <li>Following the skin needs a sharp, well-lit picture. Heavy make-up, or a phone that smooths skin, gives it less to go on.</li>
     </ul>
 
