@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your face in 3D · Nathan Faggian</title>
+<meta name="description" content="Turn your head in front of a webcam and watch a 3D model of your face take shape. It runs in your browser, using a method from Nathan Faggian's PhD research.">
+<meta name="author" content="Nathan Faggian">
+<link rel="canonical" href="https://faggian.dev/building/face/">
+<meta property="og:title" content="Your face in 3D · Nathan Faggian">
+<meta property="og:description" content="Turn your head in front of a webcam and watch a 3D model of your face take shape, in your browser.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://faggian.dev/building/face/"><meta property="og:site_name" content="faggian.dev">
+<meta property="og:image" content="https://faggian.dev/building/img/face-demo.webp"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png"><link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png">
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/" aria-label="Nathan Faggian, home"><img src="/logo-60.png" alt="" width="30" height="30"></a>
+  <ul><li><a href="/blog/">Blog</a></li><li><a href="/building/" aria-current="true">Building</a></li><li><button id="theme" type="button" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button></li></ul>
+</div></nav>
+
+<main class="wrap">
+  <header>
+    <h1>Your face in 3D</h1>
+    <p class="lead">Turn your head in front of a webcam and a 3D model of your face takes shape. The method comes from my PhD at Monash, where I worked on recovering faces from video. It now runs in a web page.</p>
+  </header>
+
+  <section id="stage" data-mode="idle" aria-label="3D face demo">
+    <div class="pane left"><span class="tag" id="left-label">Your camera</span>
+      <div class="mirror"><video id="video" playsinline muted></video><canvas id="seen" aria-hidden="true"></canvas></div></div>
+    <div class="pane right"><span class="tag">The model’s fit</span>
+      <canvas id="head" tabindex="0" role="img" aria-label="3D head. Drag, or use the arrow keys, to turn it."></canvas>
+      <fieldset class="seg"><legend class="sr">How to draw the head</legend>
+        <label><input type="radio" name="style" value="photo" checked><span>Photo</span></label><label><input type="radio" name="style" value="shape"><span>Shape</span></label><label><input type="radio" name="style" value="mesh"><span>Mesh</span></label>
+      </fieldset></div>
+    <div class="welcome">
+      <button class="btn primary" id="start" type="button">Use my camera</button>
+      <button class="btn" id="made" type="button">Try a made-up face</button>
+      <p>Your video stays on this device. Nothing is uploaded or saved.</p>
+    </div>
+    <p id="hint" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel" aria-label="Controls and readings">
+    <div class="buttons"><button class="btn primary" id="freeze" type="button">Keep this face</button><button class="btn" id="again" type="button">Reset</button><button class="btn" id="leave" type="button">Close</button></div>
+    <div class="mapbox"><canvas id="map" width="224" height="224" role="img" aria-label="Map of the head poses used so far"></canvas><p><b>Poses used</b>Each dot is a view that went into the fit. The ring is where you’re facing now.</p></div>
+    <dl>
+      <div><dt>Views used</dt><dd id="views">0</dd></div>
+      <div><dt>Landmark gap</dt><dd id="rms">–</dd></div>
+      <div><dt>Time to update</dt><dd id="ms">–</dd></div>
+      <div class="sim"><dt>Error in the face</dt><dd id="err">–</dd><small id="err-note"></small></div>
+    </dl>
+    <div class="eta"><label for="eta">Trust in the average face <output id="eta-out" for="eta">3</output></label><input id="eta" type="range" min="0.1" max="14" step="0.05" value="1.732"><p>Move it left and the fit believes every landmark, so mistakes turn into odd features. Move it right and everyone starts to look average.</p></div>
+  </section>
+
+  <section class="text">
+    <h2>How it works</h2>
+    <p>One photo can’t tell you how far a nose sticks out. But faces aren’t arbitrary shapes. If you’ve measured enough of them, you can describe a new one as the average face plus a set of typical differences, each turned up or down. That’s a 3D morphable model, and it means a face comes down to 50 numbers here.</p>
+    <p>A detector finds points on your face in each frame. The page works out which way your head is facing, then asks which 50 numbers would put the model’s points where yours are. A front view says a lot about width and very little about depth. When you turn, that changes, so each new pose fills in something the others missed.</p>
+    <p>The part from my research is how the views are combined. Each one is added to a running total, a small table of numbers, and the face is solved from the total. The table never grows, so the sixtieth view costs the same as the first. The method doesn’t need to see the same points in every view, either.</p>
+    <div class="maths" role="img" aria-label="Alpha equals the inverse of, the sum over views of Q transpose Q plus n eta times the identity, times the sum over views of Q transpose y">α = ( Σ Q<sub>i</sub><sup>T</sup>Q<sub>i</sub> + nηI )<sup>−1</sup> Σ Q<sub>i</sub><sup>T</sup>y<sub>i</sub></div>
+    <p class="small">α is the face, Q<sub>i</sub> is how the model’s points move in view i, y<sub>i</sub> is where your points are, n is the number of views and η is the slider above.</p>
+
+    <h2>How close does it get?</h2>
+    <p>I can’t check your face without a scanner, but I can check made-up ones, because their true shape is known. These are averages over 40 random faces, with detector noise added.</p>
+    <div class="bars"><span>The average face</span><i class="ref" style="--v:1.000">2.6 mm</i><span>1 view</span><i style="--v:0.462">1.2 mm</i><span>5 views</span><i style="--v:0.423">1.1 mm</i><span>20 views</span><i style="--v:0.346">0.9 mm</i></div>
+    <p class="small">Average distance from the true surface, after lining the two up. The made-up faces come from the same model that fits them, so a real face will be further off.</p>
+
+    <h2>Where it falls short</h2>
+    <ul>
+      <li>It can’t tell a small face nearby from a large one far away, so size is a guess.</li>
+      <li>It only knows the range of faces it was built from. Anything outside that gets pulled towards the average.</li>
+      <li>Hair, glasses and beards aren’t in the model. They end up painted onto the skin.</li>
+      <li>The landmark detector makes the same small mistakes in every frame, and more views don’t fix those.</li>
+    </ul>
+
+    <h2>What’s old and what’s new</h2>
+    <p>The way views are combined comes from <a href="https://research.monash.edu/en/publications/3d-morphable-model-fitting-from-multiple-views/">3D morphable model fitting from multiple views</a>, and the head tracking follows <a href="https://bridges.monash.edu/articles/report/Using_the_EKF_for_3D_Morphable_Model_Parameter_Estimation/20365392">Using the EKF for 3D Morphable Model Parameter Estimation</a>, both with Andrew Paplinski and Jamie Sherrah. My thesis is <a href="https://bridges.monash.edu/articles/thesis/Morphable_human_face_modelling/14965509">Morphable human face modelling</a> (Monash, 2007).</p>
+    <p>Two parts are modern. Google’s <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker">MediaPipe</a> finds the landmarks and the expression, where the papers used active appearance models. The face model is <a href="https://github.com/USC-ICT/ICT-FaceKit">ICT-FaceKit</a> from the University of Southern California, which is free to use under the MIT licence. I also added handling for expressions and for how close you sit to the camera.</p>
+  </section>
+</main>
+<footer><div class="wrap"><span>© 2027 Nathan Faggian · faggian.dev · All views here are my own, and the code represents my own ideas.</span><a href="licences.txt">Licences</a></div></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
