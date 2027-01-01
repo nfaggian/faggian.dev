@@ -1,10 +1,12 @@
 import { gunzip, parseModel } from './model.js';
 import { Fitter, angles } from './fit.js';
 import { Person, euler, shapeError } from './synth.js';
-import { View } from './view.js';
+import { View, graphics } from './view.js';
+import { FlatView } from './flat.js';
 import { Field } from './field.js';
 import { Light } from './light.js';
 import { Segmenter, create } from './segment.js';
+import { bytes, forget, onProgress } from './load.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement, stage = $('stage'), video = $('video'), seen = $('seen'), map = $('map');
@@ -16,19 +18,39 @@ let model, fitter, view, field, light, landmarker, segmenter, detector, ready;
 let mode = 'idle', person = null, truth, meanError, error, W = 640, H = 480, f = 560;
 let weights, shown, goal, lastVideo = -1, lastTime = 0, clock = 0, lost = 0, run = 0;
 let drag = null, spin = 0;
-let glasses = 0, glassesShown = 0, lastYaw = 0, lastPitch = 0, painted = -9, pause = 90, settle = 0, paint = null, outward;
+let glasses = 0, glassesShown = 0, lastYaw = 0, lastPitch = 0, painted = -9, pause = 90, settle = 0, paint = null, outward, parts;
 const verts = {}, still = document.createElement('canvas'); still.width = still.height = 0;
 
 /* ---------- loading ---------- */
-const load = (url, as) => fetch(new URL(url, import.meta.url)).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r[as](); });
+const text = (b) => new TextDecoder().decode(b), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Set up the drawing. Ask for 3D graphics, wait and ask again in case they're busy, then do without. */
+async function openView(simple) {
+  let gl = null;
+  for (let turn = 0; !simple && !gl && turn < 3; turn++) {
+    if (turn) await wait(400 * turn);
+    const c = freshHead(); gl = graphics(c);
+    if (gl) { try { view = new View(c, gl, ...parts); } catch (e) { console.warn('3D graphics:', e); gl = null; } }
+  }
+  if (!gl) view = new FlatView(freshHead(), ...parts);
+  else view.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (view.gl && e.target === view.canvas) recover(); });
+  $('simple').hidden = !view.flat;
+}
+/** The phone took the graphics away part way through. Carry on with the same fit, and paint the face again. */
+async function recover() {
+  const was = mode; if (recover.busy) return; recover.busy = true; paint = null; parts.held = true;
+  try { await openView(recover.again); recover.again = true; } finally { recover.busy = parts.held = false; }   // a second loss in one visit means it won't last
+  view.setShape(was === 'idle' || was === 'loading' ? model.neutral : verts.out); if (truth) view.setTruth(truth); view.spreadTo(verts.err, 1, 'err'); light.reset(); glasses = glassesShown = 0; still.width = 0; settle = 40; frame.mode = null;
+  if (person) { still.width = W; still.height = H; view.useVideo(still); view.useMask(null); }
+  setStyle(document.querySelector('[name=style]:checked').value);
+}
 
 function loadModel() {
   return ready ||= (async () => {
-    const [buf, marks, ao] = await Promise.all([load('model.bin.gz', 'arrayBuffer'), load('landmarks.json', 'json'), load('ao.bin', 'arrayBuffer')]);
+    const [buf, marks, ao] = await Promise.all([bytes('model.bin.gz'), bytes('landmarks.json').then((b) => JSON.parse(text(b))), bytes('ao.bin')]);
     // Some servers unpack .gz files on the way, so look at the first bytes before unpacking.
-    const b = new Uint8Array(buf, 0, 2);
-    model = parseModel(b[0] === 0x1f && b[1] === 0x8b ? await gunzip(buf) : buf);
-    fitter = new Fitter(model, marks, { eta: ETA }); field = new Field(model, fitter); view = new View($('head'), model, new Uint8Array(ao), field.eyes); light = new Light(model, field.eyes);
+    model = parseModel(buf[0] === 0x1f && buf[1] === 0x8b ? await gunzip(buf) : buf.buffer); forget('model.bin.gz');
+    fitter = new Fitter(model, marks, { eta: ETA }); field = new Field(model, fitter); light = new Light(model, field.eyes); parts = [model, ao, field.eyes]; await openView();
     weights = new Float32Array(model.nex); shown = new Float64Array(model.nid); goal = new Float64Array(model.nid);
     for (const k of ['out', 'true', 'local', 'localGoal']) verts[k] = new Float32Array(model.nv * 3);
     verts.err = new Float32Array(model.nv); verts.errGoal = new Float32Array(model.nv); verts.shift = new Float32Array(model.nv * 2);
@@ -37,18 +59,21 @@ function loadModel() {
     const first = new Int32Array(model.nv).fill(-1); model.rv.forEach((v, i) => { if (first[v] < 0) first[v] = i; });
     marks.forEach((m, i) => { for (let a = 0; a < 3; a++) outward[i * 3 + a] = view.nor[first[m[1][0]] * 3 + a]; });
     setStyle(document.querySelector('[name=style]:checked').value);
-  })();
+  })().catch((e) => { ready = null; throw e; });
 }
 
-async function loadDetector() {
+async function loadDetector(plain) {
   if (landmarker) return;
   const { FaceLandmarker } = await import('./lib/vision_bundle.mjs');
   const blank = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }); blank.getContext('2d').fillRect(0, 0, 64, 64);
   // Times must only go up, so the trial frame comes before any real one.
-  [landmarker, detector] = await create(FaceLandmarker, { baseOptions: { modelAssetPath: new URL('lib/face_landmarker.task', import.meta.url).href }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true }, 'detector', (t) => t.detectForVideo(blank, 0));
+  [landmarker, detector] = await create(FaceLandmarker, { runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true }, 'lib/face_landmarker.task', (t) => t.detectForVideo(blank, 0), plain);
 }
 // Without this the demo still runs, but glasses and hair end up on the skin.
-const loadSegmenter = () => (loadSegmenter.p ||= Segmenter.load().then((s) => { segmenter = s; }, (e) => console.warn('No segmenter:', e)));
+const loadSegmenter = (plain) => (loadSegmenter.p ||= Segmenter.load(plain).then((s) => { segmenter = s; }, (e) => { loadSegmenter.p = null; console.warn('No segmenter:', e); }));
+/** One thing at a time, because starting them together asks a lot of a phone at once. */
+async function loadAll(plain) { await loadModel(); const p = plain || view.flat || undefined; await loadDetector(p); await loadSegmenter(p); }
+const preload = () => ['model.bin.gz', 'lib/vision_wasm_internal.wasm', 'lib/face_landmarker.task', 'lib/selfie_multiclass.tflite'].slice(landmarker ? 4 : ready ? 1 : 0).forEach((p) => bytes(p).catch(() => {}));
 
 /* ---------- starting and stopping ---------- */
 function reset() {
@@ -67,7 +92,15 @@ const WHY = {
   NotAllowedError: 'The camera is blocked for this page. Allow it in your browser’s site settings, or try the made-up face.',
   NotFoundError: 'I can’t find a camera on this device. The made-up face works without one.',
   NotReadableError: 'Another app is using the camera. Close it and try again.',
+  DownloadError: 'The download stopped part way. Check your connection, then tap the button to try again.',
+  DetectorError: 'The face detector wouldn’t start in this browser. The made-up face still works.',
 };
+
+const loading = (id, what) => { say(what); onProgress((p) => { if (id === run && mode === 'loading') say(p < 1 ? `${what.replace('…', '')}: ${Math.round(p * 100)}%` : 'Nearly there…'); }); };
+function failed(e) {
+  console.error(e); stopCamera(); setMode('idle'); const why = String(e?.message || e?.type || e).split('\n')[0].slice(0, 120), lost = /import|module|Load failed|fetch|network/i.test(why);
+  say(WHY[e?.name] || (lost ? WHY.DownloadError : `That didn’t start. Tap the button to try again. If it keeps happening, close your browser completely and open it again. (${why})`));
+}
 
 async function startCamera() {
   const id = ++run; setMode('loading'); say('Starting the camera…');
@@ -75,17 +108,17 @@ async function startCamera() {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotFoundError' });
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
     if (id !== run) return stream.getTracks().forEach((t) => t.stop());
-    video.srcObject = stream; await video.play(); say('Loading the face detector, about 26 MB the first time…');
-    await Promise.all([loadModel(), loadDetector(), loadSegmenter()]); if (id !== run) return;
+    video.srcObject = stream; await video.play(); loading(id, 'Loading the face detector, about 18 MB the first time…'); preload();
+    await loadAll(); if (id !== run) return;
     reset(); pick('photo'); setMode('camera'); say('Look at the camera');
   } catch (e) {
     if (id !== run) return;
-    console.error(e); stopCamera(); setMode('idle'); say(WHY[e.name] || `Something went wrong while loading. Please reload the page and try again. (${String(e?.message || e?.type || e).split('\n')[0].slice(0, 140)})`);
+failed(e);
   }
 }
 
 async function startMadeUp() {
-  const id = ++run; stopCamera(); setMode('loading'); say('Loading the face model…');
+  const id = ++run; stopCamera(); setMode('loading'); loading(id, 'Loading the face model…');
   try {
     await loadModel(); if (id !== run) return;
     reset(); W = 960; H = 720; f = 820; clock = 0;
@@ -93,7 +126,7 @@ async function startMadeUp() {
     model.setIdentity(person.alpha); truth = Float32Array.from(model.neutral); view.setTruth(truth); view.useVideo(still); still.width = W; still.height = H; view.useMask(null);
     model.setIdentity(shown); meanError = shapeError(model.neutral, truth);
     pick('shape'); setMode('made-up'); say('Watch the fit settle as the head turns');
-  } catch (e) { if (id === run) { console.error(e); setMode('idle'); say('The face model didn’t load. Please reload the page and try again.'); } }
+  } catch (e) { if (id === run) failed(e); }
 }
 
 function keep() {
@@ -134,6 +167,13 @@ function trust(pose, p) {
   }
 }
 
+/** A detector stopped working, usually because its graphics were taken away. Start both again without any. */
+async function restart(e) {
+  console.warn('Detector stopped:', e); if (restart.done) { run++; failed(Object.assign(new Error(), { name: 'DetectorError' })); return; } restart.done = true;
+  const id = run; try { landmarker?.close(); } catch {} try { segmenter?.task.close(); } catch {} landmarker = segmenter = null; loadSegmenter.p = null; fitter.pose = null; paint = null; setMode('loading'); loading(id, 'Restarting the face detector…');
+  try { await loadAll(true); if (id === run) { setMode('camera'); say('Look at the camera'); } } catch (err) { if (id === run) failed(err); }
+}
+
 const source = { get el() { return source.test || video; } };
 function cameraFrame(now) {
   const el = source.el, w = el.videoWidth || el.width, h = el.videoHeight || el.height, time = source.test ? now : video.currentTime;
@@ -142,7 +182,8 @@ function cameraFrame(now) {
   // Work on a copy of the frame, so the landmarks and the texture come from the same instant.
   if (still.width !== W || still.height !== H || view.shared.video.value?.image !== still) { still.width = W; still.height = H; view.useVideo(still); }
   still.getContext('2d').drawImage(el, 0, 0, W, H);
-  const r = landmarker.detectForVideo(still, now), face = r.faceLandmarks[0];
+  let r; try { r = landmarker.detectForVideo(still, now); } catch (e) { restart(e); return; }
+  const face = r.faceLandmarks[0];
   if (!face) { if (++lost > 10) { fitter.pose = null; say('I can’t see a face. Move into the light and look at the camera'); } drawSeen(null); return; }
   lost = 0;
   const p = new Float64Array(fitter.n * 2);
@@ -152,7 +193,7 @@ function cameraFrame(now) {
   const dt = Math.min(0.2, (now - lastTime) / 1000 || 0.03), pose = fitter.track(p, f, weights, dt); lastTime = now;
   const [yaw, pitch] = angles(pose.R), speed = Math.hypot(yaw - lastYaw, pitch - lastPitch) / dt; lastYaw = yaw; lastPitch = pitch;
   // Painting needs a steady head and a picture sorted into parts, so do it a few times a second.
-  if (now - painted > pause && fitter.rms < 6 && speed < 60) { const t0 = performance.now(); painted = now; paint = { p, pose, speed }; if (segmenter) view.useMask(segmenter.run(still, pose), segmenter.crop); else view.useMask(null); pause += 0.2 * (Math.min(300, Math.max(90, 4 * (performance.now() - t0))) - pause); trust(pose, p); learn(); }
+  if (now - painted > pause && fitter.rms < 6 && speed < 60) { const t0 = performance.now(); painted = now; paint = { p, pose, speed }; if (segmenter) { try { view.useMask(segmenter.run(still, pose), segmenter.crop); } catch (e) { restart(e); return; } } else view.useMask(null); pause += 0.2 * (Math.min(300, Math.max(90, 4 * (performance.now() - t0))) - pause); trust(pose, p); learn(); }
   const v = fitter.views, most = Math.max(...v.map((a) => a[0])), least = Math.min(...v.map((a) => a[0]));
   say(pose.s * 150 < Math.min(W, H) * 0.17 ? 'Come a little closer' : busy() ? 'Relax your face for a moment' : most < 25 ? 'Slowly turn your head to your left' : least > -25 ? 'Now slowly to your right' : v.length < 18 ? 'Now tip your chin up and down' : Math.abs(yaw) > 20 ? 'Nice. Keep going, or look back at the camera' : 'That’s a good set of views. Keep this face when you’re happy');
   drawSeen(p);
@@ -219,7 +260,7 @@ let previous = 0, tick = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - previous) / 1000); previous = now;
-  if (!view || mode === 'idle' || mode === 'loading' || document.hidden) return;
+  if (!view || parts.held || mode === 'idle' || mode === 'loading' || document.hidden) return;
   let sim; if (mode === 'camera') cameraFrame(now); else if (mode === 'made-up') sim = madeUpFrame(dt);
   const step = calm ? 1 : Math.min(1, dt * 7); let moved = 0;
   for (let k = 0; k < shown.length; k++) { const d = goal[k] - shown[k]; moved = Math.max(moved, Math.abs(d)); shown[k] += d * step; }
@@ -252,13 +293,17 @@ $('eta').addEventListener('input', () => {
   const v = +$('eta').value; $('eta-out').textContent = (v * v).toFixed(v < 3 ? 1 : 0);
   if (fitter?.views.length) { fitter.eta = v * v; goal = fitter.solve(); settled(); settle = 40; if (truth && person) measure(); }
 });
-const head = $('head');
-head.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; spin = 0; head.setPointerCapture(e.pointerId); });
-head.addEventListener('pointermove', (e) => { if (!drag || !view) return; view.offset[0] -= (e.clientX - drag[0]) * 0.008; view.offset[1] = Math.max(-1, Math.min(1, view.offset[1] + (e.clientY - drag[1]) * 0.008)); drag = [e.clientX, e.clientY]; });
-for (const t of ['pointerup', 'pointercancel']) head.addEventListener(t, () => { drag = null; });
-head.addEventListener('dblclick', () => { if (view) view.offset = [0, 0]; });
-head.addEventListener('keydown', (e) => { const d = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key]; if (d && view) { e.preventDefault(); spin = 0; view.offset[0] += d[0]; view.offset[1] = Math.max(-1, Math.min(1, view.offset[1] + d[1])); } });
-new ResizeObserver(() => view?.resize()).observe(head);
+const sized = new ResizeObserver(() => view?.resize());
+function listen(head) {
+  head.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; spin = 0; head.setPointerCapture(e.pointerId); });
+  head.addEventListener('pointermove', (e) => { if (!drag || !view) return; view.offset[0] -= (e.clientX - drag[0]) * 0.008; view.offset[1] = Math.max(-1, Math.min(1, view.offset[1] + (e.clientY - drag[1]) * 0.008)); drag = [e.clientX, e.clientY]; });
+  for (const t of ['pointerup', 'pointercancel']) head.addEventListener(t, () => { drag = null; });
+  head.addEventListener('dblclick', () => { if (view) view.offset = [0, 0]; });
+  head.addEventListener('keydown', (e) => { const d = { ArrowLeft: [0.15, 0], ArrowRight: [-0.15, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key]; if (d && view) { e.preventDefault(); spin = 0; view.offset[0] += d[0]; view.offset[1] = Math.max(-1, Math.min(1, view.offset[1] + d[1])); } });
+  sized.disconnect(); sized.observe(head);
+}
+/** A canvas that has been given one kind of drawing can't change to another, so each try gets a new one. */
+function freshHead() { const old = $('head'), c = old.cloneNode(); old.replaceWith(c); listen(c); return c; }
 $('theme').addEventListener('click', () => {
   const dark = isDark();
   root.dataset.theme = dark ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {}

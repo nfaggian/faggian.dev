@@ -24,10 +24,46 @@ const ATLAS = 'attribute vec2 atlas; attribute float part, ao, err, inner; attri
 const pass = (gl, target, scene, camera) => { gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); };
 const target = (w, h, o = {}) => new T.WebGLRenderTarget(w, h, { depthBuffer: false, type: T.HalfFloatType, ...o });
 
+/** Where each vertex sits in the texture, which part of the head it is, how enclosed it is, and the triangles to draw. */
+export function layout(M, aos, eyes) {
+  const n = M.rv.length, atlas = new Float32Array(n * 2), part = new Float32Array(n), ao = new Float32Array(n), inner = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const m = M.mat[i], v = M.rv[i], x = M.mean[v * 3], y = M.mean[v * 3 + 1];
+    part[i] = m < 2 ? m : m < 4 ? 2 : 3; ao[i] = aos[v] / 255;
+    inner[i] = Math.hypot(x / 60, (y + 12) / 76);  // 0 at the middle of the face, 1 at its outline
+    // The face gets most of the texture. The eyeballs are laid flat, as seen from the front.
+    if (part[i] === 3) { const e = m < 6 ? 0 : 1, c = eyes[e]; atlas[i * 2] = 2 / 3 + (e + 0.5 + (x - c[0]) / 34) / 6; atlas[i * 2 + 1] = 0.75 + (y - c[1]) / 68; }
+    else { const u = M.uv[i * 2] / 65535, w = M.uv[i * 2 + 1] / 65535; atlas[i * 2] = m ? 2 / 3 + u / 3 : u * 2 / 3; atlas[i * 2 + 1] = m ? w / 2 : w; }
+    if (part[i] === 2) ao[i] = Math.max(0.1, Math.min(0.5, (y * 0 + M.mean[v * 3 + 2] - 60) / 90)) * (m === 3 ? 1 : 0.6);   // darker further back in the mouth
+  }
+  // The model has a clear shell inside each eye that isn't needed.
+  const tri = []; for (let i = 0; i < M.tri.length; i += 3) if (M.mat[M.tri[i]] !== 5 && M.mat[M.tri[i]] !== 7) tri.push(M.tri[i], M.tri[i + 1], M.tri[i + 2]);
+  return { atlas, part, ao, inner, tri: Uint16Array.from(tri) };
+}
+/** Colours for the made-up person: skin, mouth and eyes. */
+export function truthColours(M, ao, eyes) {
+  const n = M.rv.length, c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const m = M.mat[i], v = M.rv[i], e = m > 3 && eyes[m < 6 ? 0 : 1], d = e && Math.hypot(M.mean[v * 3] - e[0], M.mean[v * 3 + 1] - e[1]); c.set(m < 2 ? [0.42, 0.26, 0.19].map((s) => s * (0.55 + 0.45 * ao[v] / 255)) : m < 4 ? [0.3, 0.1, 0.1] : d < 2.6 ? [0.01, 0.01, 0.01] : d < 6.4 ? [0.07, 0.05, 0.035] : [0.5, 0.47, 0.44], i * 3); }
+  return c;
+}
+
+/**
+ * Ask for 3D graphics. Safari can refuse every new request after the phone's graphics have been reset, sometimes only
+ * for one kind of request, so try each kind. Returns null if there is nothing to be had.
+ */
+export function graphics(canvas) {
+  for (const powerPreference of ['default', 'high-performance', 'low-power']) for (const antialias of [true, false]) {
+    let gl = null; try { gl = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias, premultipliedAlpha: true, powerPreference }); } catch {}
+    // It can also hand over one that is already dead.
+    if (gl) return !gl.isContextLost() && gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) ? gl : null;
+  }
+  return null;
+}
+
 export class View {
-  constructor(canvas, model, ao, eyes) {
+  constructor(canvas, context, model, ao, eyes) {
     Object.assign(this, { canvas, model, ao, eyes });
-    const gl = this.gl = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const gl = this.gl = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
     gl.setPixelRatio(Math.min(devicePixelRatio, 2)); gl.autoClear = false; gl.outputColorSpace = T.LinearSRGBColorSpace;
     this.camera = new T.PerspectiveCamera(24, 1, 100, 3000); this.camera.position.set(0, 0, 780);
     const mip = { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter };
@@ -45,23 +81,14 @@ export class View {
     this.offset = [0, 0]; this.clear(); this.resize();
   }
 
+  dispose() { this.gl.dispose(); this.gl.forceContextLoss(); }
+
   /* ---------- geometry ---------- */
   makeHead() {
     const M = this.model, n = M.rv.length, g = this.geometry = new T.BufferGeometry(), a = (k, d, dyn) => { const b = new T.BufferAttribute(new Float32Array(n * d), d); if (dyn) b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b.array; };
     this.pos = a('position', 3, true); this.nor = a('normal', 3, true); this.err = a('err', 1, true); this.shift = a('shift', 2, true);
-    const atlas = a('atlas', 2), part = a('part', 1), ao = a('ao', 1), inner = a('inner', 1);
-    for (let i = 0; i < n; i++) {
-      const m = M.mat[i], v = M.rv[i], x = M.mean[v * 3], y = M.mean[v * 3 + 1];
-      part[i] = m < 2 ? m : m < 4 ? 2 : 3; ao[i] = this.ao[v] / 255;
-      inner[i] = Math.hypot(x / 60, (y + 12) / 76);  // 0 at the middle of the face, 1 at its outline
-      // The face gets most of the texture. The eyeballs are laid flat, as seen from the front.
-      if (part[i] === 3) { const e = m < 6 ? 0 : 1, c = this.eyes[e]; atlas[i * 2] = 2 / 3 + (e + 0.5 + (x - c[0]) / 34) / 6; atlas[i * 2 + 1] = 0.75 + (y - c[1]) / 68; }
-      else { const u = M.uv[i * 2] / 65535, w = M.uv[i * 2 + 1] / 65535; atlas[i * 2] = m ? 2 / 3 + u / 3 : u * 2 / 3; atlas[i * 2 + 1] = m ? w / 2 : w; }
-      if (part[i] === 2) ao[i] = Math.max(0.1, Math.min(0.5, (y * 0 + M.mean[v * 3 + 2] - 60) / 90)) * (m === 3 ? 1 : 0.6);   // darker further back in the mouth
-    }
-    // The model has a clear shell inside each eye that isn't needed.
-    const tri = []; for (let i = 0; i < M.tri.length; i += 3) if (M.mat[M.tri[i]] !== 5 && M.mat[M.tri[i]] !== 7) tri.push(M.tri[i], M.tri[i + 1], M.tri[i + 2]);
-    g.setIndex(new T.BufferAttribute(Uint16Array.from(tri), 1));
+    const L = layout(M, this.ao, this.eyes); for (const [k, d] of [['atlas', 2], ['part', 1], ['ao', 1], ['inner', 1]]) a(k, d).set(L[k]);
+    g.setIndex(new T.BufferAttribute(L.tri, 1));
     this.normals = new Float32Array(M.nv * 3);
 
     const vertexShader = `${ATLAS} varying vec2 vAtlas; varying float vPart, vAo, vErr, vInner; varying vec3 vN, vP, vEye, vHead;
@@ -181,8 +208,7 @@ export class View {
   /** The made-up person, as the made-up camera sees them. */
   makeTruth() {
     const g = this.truthGeometry = new T.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(this.pos.length), 3));
-    const n = this.pos.length / 3, c = new Float32Array(n * 3), M = this.model;
-    for (let i = 0; i < n; i++) { const m = M.mat[i], v = M.rv[i], e = m > 3 && this.eyes[m < 6 ? 0 : 1], d = e && Math.hypot(M.mean[v * 3] - e[0], M.mean[v * 3 + 1] - e[1]); c.set(m < 2 ? [0.42, 0.26, 0.19].map((s) => s * (0.55 + 0.45 * this.ao[v] / 255)) : m < 4 ? [0.3, 0.1, 0.1] : d < 2.6 ? [0.01, 0.01, 0.01] : d < 6.4 ? [0.07, 0.05, 0.035] : [0.5, 0.47, 0.44], i * 3); }
+    const c = truthColours(this.model, this.ao, this.eyes);
     g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(this.geometry.index);
     const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })); mesh.frustumCulled = false; this.truth = new T.Group(); this.truth.add(mesh);
     this.truthScene = new T.Scene(); const key = new T.DirectionalLight(0xfff4ea, 2.4); key.position.set(-250, 300, 500); this.truthScene.add(new T.HemisphereLight(0xffffff, 0x8b807a, 1.9), key, this.truth);
