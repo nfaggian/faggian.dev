@@ -111,7 +111,7 @@
       <img src="result/maps.webp" width="880" height="156" loading="lazy" alt="Two heat maps, each from both sides. The first is mostly pale, with blue on the cheek and temple and red on the neck. The second is yellow over the face and dark red at the back of the head and the neck."><p class="two"><span>From the average face<i class="apart"></i><small>−8 to +8 mm</small></span><span>Expected error<i class="err"></i><small>0 to 4 mm or more</small></span></p></div></div>
       <figcaption>A finished face after both stages, from a turn that gave 26 views. Shape-Update used all 26, and the joint fit at most 24. The large head is the fit, coloured from the camera, and the row of four is the same fit from the sides. The blue and red maps show how far the face is from the average one, with red further out and blue further in. The yellow and dark red ones show the error the fit expects, lowest on the face and highest at the back of the head and the neck, which the camera hardly saw.</figcaption>
     </figure>
-    <figure class="pic wide"><img src="paper/turn.webp" width="1560" height="1152" loading="lazy" alt="Three rows of five pictures of a woman with long dark hair turning her head from one side to the other. The fitted face is drawn over the photos in blue in the second row, and alone in grey in the third."><figcaption>Both stages run on a short, low resolution video of somebody else turning their head. Top: five of the seven views stage two used. Middle: the fitted shape drawn over each one. Bottom: the shape alone. There’s no scan of this person, so this shows what it does and not how close it got. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged and drawn on.</small></figcaption></figure>
+    <figure class="pic wide"><img src="paper/turn.webp" width="1560" height="1147" loading="lazy" alt="Three rows of five pictures of a woman with long dark hair turning her head from one side to the other. The fitted face is drawn over the photos in blue in the second row, and alone in grey in the third."><figcaption>Both stages run on a short, low resolution video of somebody else turning their head. Top: five of the seven views stage two used. Middle: the fitted shape drawn over each one. Bottom: the shape alone. There’s no scan of this person, so this shows what it does and not how close it got. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged and drawn on.</small></figcaption></figure>
 
     <h2>Stage one: Shape-Update</h2>
     <p>The model is a mean shape <math><mover><mi>s</mi><mo stretchy="false">¯</mo></mover></math>, a basis <math><mi>S</mi></math>, and a standard deviation <math><mi>σ</mi></math> for each direction. The 50 weights <math><mi>α</mi></math> are the face.</p>
@@ -121,33 +121,635 @@
     <p>The next part is from my research. The best <math><mi>α</mi></math> over <math><mi>n</mi></math> views needs only two sums, which are <math><mi>A</mi></math> and <math><mi>B</mi></math> in step 5. Each view can be thrown away once it’s been added.</p>
     <p>The sixtieth view costs the same as the first. <math><mi>η</mi></math> is how far to trust the average face, and the slider sets it. No view has to show the same points as another either, so a view can leave points out and nothing is guessed in their place.</p>
     <p>That turns out to matter for <b>glasses and beards</b>. In the paper a point was either used or not. Here <math><msub><mi>W</mi><mi>i</mi></msub></math> gives each one a weight, worked out again for every view. Points under a frame or a fringe count for less. So do points that face away from the camera, and points on the jaw if it looks like there’s a beard, because a beard hides where your chin really is.</p>
-    <figure class="pic"><img src="paper/cover.webp" width="1050" height="644" loading="lazy" alt="A man with a hat, glasses and a grey beard, and the same photo with coloured dots on the face. Dots on the glasses and the fringe are red and orange, and the rest are green."><figcaption>How much each point counts in one photo, from red for hardly at all to green for fully. The glasses and the fringe are caught. The beard isn’t: this one is grey and the light is low, so its points still count in full, which is a mistake. <small>Photo: “<a href="https://www.flickr.com/photos/18377227@N00/15371880968">he wears a hat</a>” by hyacinth50, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>. Cropped and drawn on.</small></figcaption></figure>
+    <figure class="pic"><img src="paper/cover.webp" width="1536" height="941" loading="lazy" alt="A man with a hat, glasses and a grey beard, and the same photo with coloured dots on the face. Dots on the glasses and the fringe are red and orange, and the rest are white."><figcaption>How much each point counts in one photo, from red for hardly at all to white for fully. The glasses and the fringe are caught. The beard isn’t: this one is grey and the light is low, so its points still count in full, which is a mistake. <small>Photo: “<a href="https://www.flickr.com/photos/18377227@N00/15371880968">he wears a hat</a>” by hyacinth50, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>. Cropped and drawn on.</small></figcaption></figure>
 
     <h2>Stage two: refine</h2>
     <p>Stage two starts when you press Keep this face. It keeps the views themselves, up to 24, and solves for the face, the head poses and the expressions together. It starts from the face that Shape-Update ended with, and works through eight rounds. When it’s done, the page shows one of your photos with the model’s edge in orange and the edge it found in blue, and a slider that takes you back through the rounds. It can also add 90 smooth bumps <math><mi>z</mi></math>, for shapes the model can’t make. Everything it knows goes into one sum:</p>
     <math display="block"><msub><mi>C</mi><mtext>points</mtext></msub><mo>+</mo><msub><mi>C</mi><mtext>skin</mtext></msub><mo>+</mo><msub><mi>C</mi><mtext>contours</mtext></msub></math><math display="block"><mo>+</mo><msub><mi>C</mi><mtext>light</mtext></msub><mo>+</mo><msub><mi>C</mi><mtext>expression</mtext></msub><mo>+</mo><msub><mi>C</mi><mtext>prior</mtext></msub></math>
     <p><b>Points.</b> The same ones as before. I ran the detector on 320 made-up people whose true shape I knew, so part of its error can be predicted. Stage one takes off the part that depends on the pose, and stage two also takes off the part that depends on the shape of the face. For the error everybody shares I only take off half, because on real photos that worked better than all of it.</p>
     <p><b>Skin.</b> Pores, freckles and creases are good markers, and they don’t depend on the detector. The page follows 300 patches from view to view. They start about 24 mm across, which finds the right place from further off, and shrink to 9 mm for the detail. If its idea of your face is slightly wrong, they drift as you turn, and the fit changes until they line up. This needs a sharp picture and decent light.</p>
-    <figure class="pic"><img src="paper/skin.webp" width="1560" height="635" loading="lazy" alt="Three views of a woman’s face with small coloured squares on the forehead, nose, cheeks and chin, each on the same piece of skin in every view."><figcaption>Eight of the 300 patches, drawn to size. If the shape and the poses are right, each square stays on the same bit of skin. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged and drawn on.</small></figcaption></figure>
+    <figure class="pic"><img src="paper/skin.webp" width="1560" height="632" loading="lazy" alt="Three views of a woman’s face with small coloured squares on the forehead, nose, cheeks and chin, each on the same piece of skin in every view."><figcaption>Eight of the 300 patches, at the size they shrink to. If the shape and the poses are right, each square stays on the same bit of skin. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged and drawn on.</small></figcaption></figure>
     <p><b>Contours.</b> Where your cheek or the side of your nose turns away from the camera, the picture has an edge. The page looks for it along the normal of the model’s own edge. The distance <math><msub><mi>u</mi><mi>q</mi></msub></math> only counts across the edge, since a contour says nothing about sliding along it. If there’s no clear edge there, it uses the line where the second detector says your skin ends. Edges next to hair or glasses are left out, and an edge inside the face, such as the side of your nose, can’t be matched to the outline behind it.</p>
-    <figure class="pic"><img src="paper/contours.webp" width="1050" height="643" loading="lazy" alt="Two close-ups of a nose from the side with orange and blue dots along its outline. On the left they are apart, joined by short white lines. On the right they nearly meet."><figcaption>The edges near a nose, before stage two and after it. Orange is the model’s edge, blue is the photo’s, and each white line is one thing for the fit to shorten. Over the seven views the middle gap went from 2.5 to 1.3 mm. The cluster left under the nose is a wrong match. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged and drawn on.</small></figcaption></figure>
+    <figure class="pic"><img src="paper/contours.webp" width="1536" height="979" loading="lazy" alt="Two close-ups of a face from the side with orange and blue dots along its outline. On the left they are apart, joined by short white lines. On the right they nearly meet."><figcaption>The edges along a profile, before stage two and after it. Orange is the model’s edge, blue is the photo’s, and each white line is one thing for the fit to shorten. Over the seven views the average gap went from 2.3 to 1.7 mm. One pixel of this video is about 1.4 mm. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged and drawn on.</small></figcaption></figure>
     <p><b>Light.</b> Skin gets brighter as it turns towards the light, so its brightness says which way it faces. In each view the page works out the light, predicts how bright your skin should be, and compares that with the picture. Each bit of skin also has a colour of its own, which has to be the same in every view. So what moves the face is mostly how the brightness changes as you turn. On made-up people under fixed lights this helped. On real photos it made no clear difference, and I haven’t been able to test it on people turning their heads at a webcam.</p>
-    <figure class="pic"><img src="paper/light.webp" width="1560" height="475" loading="lazy" alt="Two pairs of grey face pictures. In each, a masked photo is beside a smoother one predicted by the model."><figcaption>Two views. In each pair, the photo in grey is on the left, and what the page predicts from the shape, the light and the skin is on the right. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged, turned to grey and masked.</small></figcaption></figure>
+    <figure class="pic"><img src="paper/light.webp" width="1560" height="473" loading="lazy" alt="Two pairs of grey face pictures. In each, a masked photo is beside a smoother one predicted by the model."><figcaption>Two views. Each photo is in grey, beside what the page predicts from the shape, the light and the skin. <small>Frames from <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a> by Intel Corporation, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Cropped, enlarged, turned to grey and masked.</small></figcaption></figure>
     <p><b>The prior.</b> In 2008, anything the views couldn’t show came from the average face. Now a small network that was trained to recognise people looks at up to eight of your views, and a linear map turns its 128 numbers into a guess <math><mi>μ</mi></math>:</p>
     <math display="block"><msup><mrow><mo>‖</mo><mi>α</mi><mo>‖</mo></mrow><mn>2</mn></msup><mo>&#8195;→&#8195;</mo><msup><mrow><mo>(</mo><mi>α</mi><mo>−</mo><mi>μ</mi><mo>)</mo></mrow><mi>T</mi></msup><mi>P</mi><mo>(</mo><mi>α</mi><mo>−</mo><mi>μ</mi><mo>)</mo></math>
-    <p><math><mi>P</mi></math> says how far to trust each part of the guess. With <math><mi>μ</mi><mo>=</mo><mn>0</mn></math> and <math><mi>P</mi><mo>=</mo><mi>I</mi></math> it’s the 2008 prior again. I learnt the map from 7,007 made-up people, and corrected it with openly licensed photos, because without that it made real faces worse.</p>
+    <p><math><mi>P</mi></math> says how far to trust each part of the guess. With <math><mi>μ</mi><mo>=</mo><mn>0</mn></math> and <math><mi>P</mi><mo>=</mo><mi>I</mi></math> it’s the 2008 prior again. I learnt the map from 8,000 made-up people, and corrected it with openly licensed photos, because without that it made real faces worse.</p>
     <p>The poses are unknowns here, so the problem isn’t linear any more. It’s solved in rounds, and the cost grows with the number of views. That’s the price of better evidence.</p>
 
     <h2>How close does it get?</h2>
     <p>The <a href="https://now.is.tue.mpg.de">NoW benchmark</a> has photos of people who have also been 3D scanned. I chose the settings on ten of them and put ten others aside. These are the ten I put aside, scored once on the version just before this one. Since then I’ve added the light, and I haven’t scored these ten people again, because they’ve been used twice already.</p>
     <div class="scroll"><table><thead><tr><th scope="col">Photos of each person</th><th scope="col">4</th><th scope="col">8</th><th scope="col">up to 24</th></tr></thead><tbody><tr><th scope="row">The average face</th><td>1.62</td><td>1.62</td><td>1.62</td></tr><tr><th scope="row">Shape-Update, from 2008</th><td>1.52</td><td>1.49</td><td>1.46</td></tr><tr><th scope="row">Stage two, without the light</th><td>1.24</td><td>1.13</td><td>1.03</td></tr></tbody></table></div>
     <p class="small">Average distance to the scan in mm, after lining the two up and matching their size.</p>
-    <figure class="pic"><div class="card"><img src="paper/held.svg" width="365" height="232" loading="lazy" alt="A line chart of the same numbers, with bars for one standard error. The average face is flat, Shape-Update falls a little, and stage two falls the most."></div><figcaption>The same numbers, with bars for one standard error over the ten people.</figcaption></figure>
+    <figure class="pic"><!-- chart: held --><svg class="plot" viewBox="0 0 243.41 152.27" role="img" aria-label="A line chart of mean error against the number of photos. The average face is flat at 1.62 mm, Shape-Update falls from 1.52 to 1.46, and the joint fit falls from 1.24 to 1.03.">
+<g>
+<g>
+<g>
+<path d="M 31.19 121.35 
+L 184.64 121.35 
+L 184.64 2.16 
+L 31.19 2.16 
+L 31.19 121.35 
+z
+" style="fill: none"/>
+</g>
+<g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="52.77" y="133.99" transform="rotate(-0 52.77 133.99)">4</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="112.71" y="133.99" transform="rotate(-0 112.71 133.99)">8</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="172.65" y="133.99" transform="rotate(-0 172.65 133.99)">up to 24</text>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="107.92" y="147.87" transform="rotate(-0 107.92 147.87)">Photos of each person</text>
+</g>
+</g>
+<g>
+<g>
+<g>
+<path d="M 31.19 121.35 
+L 184.64 121.35 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="124.05" transform="rotate(-0 27.19 124.05)">0.8</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 98.65 
+L 184.64 98.65 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="101.35" transform="rotate(-0 27.19 101.35)">1.0</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 75.94 
+L 184.64 75.94 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="78.64" transform="rotate(-0 27.19 78.64)">1.2</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 53.24 
+L 184.64 53.24 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="55.94" transform="rotate(-0 27.19 55.94)">1.4</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 30.54 
+L 184.64 30.54 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="33.23" transform="rotate(-0 27.19 33.23)">1.6</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 7.83 
+L 184.64 7.83 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="10.53" transform="rotate(-0 27.19 10.53)">1.8</text>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="9.79" y="61.75" transform="rotate(-90 9.79 61.75)">Mean error, mm</text>
+</g>
+</g>
+<g>
+<path d="M 31.19 47.56 
+L 184.64 47.56 
+L 184.64 8.97 
+L 31.19 8.97 
+z
+" clip-path="url(#held-pc568f3dfa2)" style="fill: var(--f-average); opacity: 0.13"/>
+</g>
+<g>
+<path d="M 31.19 28.26 
+L 184.64 28.26 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke-dasharray: 4.8,3.12; stroke-dashoffset: 0; stroke: var(--f-average); stroke-width: 1.2"/>
+</g>
+<g>
+<path d="M 52.77 53.24 
+L 52.77 25.99 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-one); stroke-opacity: 0.45"/>
+<path d="M 112.71 54.37 
+L 112.71 31.67 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-one); stroke-opacity: 0.45"/>
+<path d="M 172.65 58.92 
+L 172.65 33.94 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-one); stroke-opacity: 0.45"/>
+</g>
+<g>
+<path d="M 52.77 78.21 
+L 52.77 64.59 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 112.71 92.97 
+L 112.71 74.81 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 172.65 104.32 
+L 172.65 86.16 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+</g>
+<g>
+<path d="M 31.19 121.35 
+L 184.64 121.35 
+" style="fill: none; stroke: var(--f-axis); stroke-width: 0.7; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="188.64" y="30.96" transform="rotate(-0 188.64 30.96)">Average face</text>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-soft)" x="188.64" y="39.96" transform="rotate(-0 188.64 39.96)">1.62</text>
+</g>
+<g>
+<path d="M 52.77 39.62 
+L 112.71 43.02 
+L 172.65 46.43 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-one); stroke-width: 1.7; stroke-linecap: round"/>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="188.64" y="49.13" transform="rotate(-0 188.64 49.13)">Shape-Update</text>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-soft)" x="188.64" y="58.13" transform="rotate(-0 188.64 58.13)">1.46</text>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="45.77" y="42.31" transform="rotate(-0 45.77 42.31)">1.52</text>
+</g>
+<g>
+<path d="M 52.77 71.40 
+L 112.71 83.89 
+L 172.65 95.24 
+" clip-path="url(#held-pc568f3dfa2)" style="fill: none; stroke: var(--f-two); stroke-width: 1.7; stroke-linecap: round"/>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="188.64" y="97.94" transform="rotate(-0 188.64 97.94)">Joint fit</text>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-soft)" x="188.64" y="106.94" transform="rotate(-0 188.64 106.94)">1.03</text>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="45.77" y="74.10" transform="rotate(-0 45.77 74.10)">1.24</text>
+</g>
+<g class="tip"><title>Shape-Update, 4 photos: 1.52 ± 0.12 mm</title>
+<defs>
+<path id="held-m8d440475c2" d="M -3 3 
+L 3 3 
+L 3 -3 
+L -3 -3 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#held-pc568f3dfa2)">
+<use xlink:href="#held-m8d440475c2" x="52.77" y="39.62" style="fill: var(--f-one); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Shape-Update, 8 photos: 1.49 ± 0.10 mm</title>
+<g clip-path="url(#held-pc568f3dfa2)">
+<use xlink:href="#held-m8d440475c2" x="112.71" y="43.02" style="fill: var(--f-one); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Shape-Update, up to 24 photos: 1.46 ± 0.11 mm</title>
+<g clip-path="url(#held-pc568f3dfa2)">
+<use xlink:href="#held-m8d440475c2" x="172.65" y="46.43" style="fill: var(--f-one); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Joint fit, 4 photos: 1.24 ± 0.06 mm</title>
+<defs>
+<path id="held-m3a31b10353" d="M 0 3 
+C 0.79 3 1.55 2.68 2.12 2.12 
+C 2.68 1.55 3 0.79 3 0 
+C 3 -0.79 2.68 -1.55 2.12 -2.12 
+C 1.55 -2.68 0.79 -3 0 -3 
+C -0.79 -3 -1.55 -2.68 -2.12 -2.12 
+C -2.68 -1.55 -3 -0.79 -3 0 
+C -3 0.79 -2.68 1.55 -2.12 2.12 
+C -1.55 2.68 -0.79 3 0 3 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2"/>
+</defs>
+<g clip-path="url(#held-pc568f3dfa2)">
+<use xlink:href="#held-m3a31b10353" x="52.77" y="71.40" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>Joint fit, 8 photos: 1.13 ± 0.08 mm</title>
+<g clip-path="url(#held-pc568f3dfa2)">
+<use xlink:href="#held-m3a31b10353" x="112.71" y="83.89" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>Joint fit, up to 24 photos: 1.03 ± 0.08 mm</title>
+<g clip-path="url(#held-pc568f3dfa2)">
+<use xlink:href="#held-m3a31b10353" x="172.65" y="95.24" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="held-pc568f3dfa2">
+<rect x="31.19" y="2.16" width="153.45" height="119.19"/>
+</clipPath>
+</defs>
+</svg><!-- end --><figcaption>The same numbers, with bars for one standard error over the ten people.</figcaption></figure>
     <p>With up to 24 photos, stage two is closer than Shape-Update for nine of the ten people, and the gain is about three times its standard error. With 4 photos it’s under twice, so I don’t claim that one. Most of the gain is there with points and skin. Contours and the guess might help a little with 4 photos, and with more the difference was too small to be sure of.</p>
     <p>That earlier test was of my first two-stage version, where the joint fit also ran during stage one. It was slightly better on these people, at 1.23, 1.09 and 1.00 mm. The gap is small, and about what chance could give with ten people, but I haven’t shown that the change costs nothing.</p>
     <p>The ten people I tuned on come out better, at 1.02, 0.91 and 0.79 mm. With the light added, and the fix to the contours inside the face, they come out at 1.01, 0.91 and 0.80 mm, which is no clear change. Some of that will be the tuning, but their faces are also closer to the average one to begin with, at 1.38 mm. The ten in the table have now been used for both versions, and they were in the run that showed my first joint fit was wrong. So they aren’t fresh any more, and the next test needs new people.</p>
     <p>The face model isn’t what holds it back. Fitted straight to the scans, it gets within 0.25 mm. What’s missing is evidence from the photos. And it isn’t the best there is: a large network called <a href="https://now.is.tue.mpg.de/nonmetricalevaluation.html">TokenFace</a> gets 0.95 mm from a single photo, on a different set of people from the same benchmark.</p>
-    <figure class="pic"><div class="card"><img src="paper/parts.svg" width="365" height="236" alt="A chart of the error on ten real people as each part is added. Skin makes the biggest drop and contours a smaller one. It ends at 0.97 mm with 4 photos, 0.87 with 8 and 0.81 with up to 24." loading="lazy"></div><figcaption>Each part added in turn, on the ten people I tuned on. Bars are one standard error.</figcaption></figure>
+    <figure class="pic"><!-- chart: parts --><svg class="plot" viewBox="0 0 234.98 152.27" role="img" aria-label="A chart of the mean error on ten real people as each part is added. Adding skin makes the biggest drop, and contours a smaller one. With everything it ends at 0.97 mm with 4 photos, 0.87 with 8 and 0.81 with up to 24.">
+<g>
+<g>
+<g>
+<path d="M 31.19 121.35 
+L 195.80 121.35 
+L 195.80 2.16 
+L 31.19 2.16 
+L 31.19 121.35 
+z
+" style="fill: none"/>
+</g>
+<g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="42.74" y="133.99" transform="rotate(-0 42.74 133.99)">Points</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="71.62" y="133.99" transform="rotate(-0 71.62 133.99)">Bias</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="100.50" y="133.99" transform="rotate(-0 100.50 133.99)">Skin</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="129.38" y="133.99" transform="rotate(-0 129.38 133.99)">Contours</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="158.26" y="133.99" transform="rotate(-0 158.26 133.99)">Prior</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="187.14" y="133.99" transform="rotate(-0 187.14 133.99)">Light</text>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="113.50" y="147.87" transform="rotate(-0 113.50 147.87)">Parts added, from left to right</text>
+</g>
+</g>
+<g>
+<g>
+<g>
+<path d="M 31.19 121.35 
+L 195.80 121.35 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="124.05" transform="rotate(-0 27.19 124.05)">0.7</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 103.29 
+L 195.80 103.29 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="105.99" transform="rotate(-0 27.19 105.99)">0.8</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 85.23 
+L 195.80 85.23 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="87.93" transform="rotate(-0 27.19 87.93)">0.9</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 67.17 
+L 195.80 67.17 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="69.87" transform="rotate(-0 27.19 69.87)">1.0</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 49.11 
+L 195.80 49.11 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="51.81" transform="rotate(-0 27.19 51.81)">1.1</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 31.05 
+L 195.80 31.05 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="33.75" transform="rotate(-0 27.19 33.75)">1.2</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 31.19 12.99 
+L 195.80 12.99 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.7; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-soft)" x="27.19" y="15.69" transform="rotate(-0 27.19 15.69)">1.3</text>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="9.79" y="61.75" transform="rotate(-90 9.79 61.75)">Mean error, mm</text>
+</g>
+</g>
+<g>
+<path d="M 41.01 43.58 
+L 41.01 8.07 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-opacity: 0.45"/>
+<path d="M 69.89 44.33 
+L 69.89 12.47 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-opacity: 0.45"/>
+<path d="M 98.77 62.52 
+L 98.77 43.68 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-opacity: 0.45"/>
+<path d="M 127.65 74.41 
+L 127.65 55.62 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-opacity: 0.45"/>
+<path d="M 156.53 80.46 
+L 156.53 59.69 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-opacity: 0.45"/>
+<path d="M 185.41 81.81 
+L 185.41 62.85 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-opacity: 0.45"/>
+</g>
+<g>
+<path d="M 42.74 37.81 
+L 42.74 12.32 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 71.62 43.79 
+L 71.62 23.14 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 100.50 85.64 
+L 100.50 65.17 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 129.38 97.30 
+L 129.38 79.57 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 158.26 101.92 
+L 158.26 83.69 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+<path d="M 187.14 100.56 
+L 187.14 80.05 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-opacity: 0.45"/>
+</g>
+<g>
+<path d="M 44.48 47.07 
+L 44.48 21.23 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-opacity: 0.45"/>
+<path d="M 73.35 54.07 
+L 73.35 35.29 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-opacity: 0.45"/>
+<path d="M 102.23 100.23 
+L 102.23 86.67 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-opacity: 0.45"/>
+<path d="M 131.11 108.11 
+L 131.11 94.37 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-opacity: 0.45"/>
+<path d="M 159.99 111.61 
+L 159.99 96.51 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-opacity: 0.45"/>
+<path d="M 188.87 109.45 
+L 188.87 92.98 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-opacity: 0.45"/>
+</g>
+<g>
+<path d="M 31.19 121.35 
+L 195.80 121.35 
+" style="fill: none; stroke: var(--f-axis); stroke-width: 0.7; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g>
+<path d="M 41.01 25.83 
+L 69.89 28.40 
+L 98.77 53.10 
+L 127.65 65.01 
+L 156.53 70.08 
+L 185.41 72.33 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-few); stroke-width: 1.7; stroke-linecap: round"/>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="200.80" y="75.03" transform="rotate(-0 200.80 75.03)">4 photos</text>
+</g>
+<g>
+<path d="M 42.74 25.06 
+L 71.62 33.47 
+L 100.50 75.40 
+L 129.38 88.43 
+L 158.26 92.80 
+L 187.14 90.31 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-two); stroke-width: 1.7; stroke-linecap: round"/>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="200.80" y="93.01" transform="rotate(-0 200.80 93.01)">8 photos</text>
+</g>
+<g>
+<path d="M 44.48 34.15 
+L 73.35 44.68 
+L 102.23 93.45 
+L 131.11 101.24 
+L 159.99 104.06 
+L 188.87 101.21 
+" clip-path="url(#parts-pa3a3b005d0)" style="fill: none; stroke: var(--f-many); stroke-width: 1.7; stroke-linecap: round"/>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="200.80" y="103.91" transform="rotate(-0 200.80 103.91)">up to 24</text>
+</g>
+<g class="tip"><title>4 photos, Points: 1.23 ± 0.10 mm</title>
+<defs>
+<path id="parts-mbad07e6363" d="M -2.8 2.8 
+L 2.8 2.8 
+L 2.8 -2.8 
+L -2.8 -2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-mbad07e6363" x="41.01" y="25.83" style="fill: var(--f-few); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>4 photos, with bias: 1.21 ± 0.09 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-mbad07e6363" x="69.89" y="28.40" style="fill: var(--f-few); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>4 photos, with skin: 1.08 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-mbad07e6363" x="98.77" y="53.10" style="fill: var(--f-few); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>4 photos, with contours: 1.01 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-mbad07e6363" x="127.65" y="65.01" style="fill: var(--f-few); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>4 photos, with prior: 0.98 ± 0.06 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-mbad07e6363" x="156.53" y="70.08" style="fill: var(--f-few); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>4 photos, with light: 0.97 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-mbad07e6363" x="185.41" y="72.33" style="fill: var(--f-few); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>8 photos, Points: 1.23 ± 0.07 mm</title>
+<defs>
+<path id="parts-m63a44f05a5" d="M 0 2.8 
+C 0.74 2.8 1.45 2.50 1.97 1.97 
+C 2.50 1.45 2.8 0.74 2.8 0 
+C 2.8 -0.74 2.50 -1.45 1.97 -1.97 
+C 1.45 -2.50 0.74 -2.8 0 -2.8 
+C -0.74 -2.8 -1.45 -2.50 -1.97 -1.97 
+C -2.50 -1.45 -2.8 -0.74 -2.8 0 
+C -2.8 0.74 -2.50 1.45 -1.97 1.97 
+C -1.45 2.50 -0.74 2.8 0 2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2"/>
+</defs>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-m63a44f05a5" x="42.74" y="25.06" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>8 photos, with bias: 1.19 ± 0.06 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-m63a44f05a5" x="71.62" y="33.47" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>8 photos, with skin: 0.95 ± 0.06 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-m63a44f05a5" x="100.50" y="75.40" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>8 photos, with contours: 0.88 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-m63a44f05a5" x="129.38" y="88.43" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>8 photos, with prior: 0.86 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-m63a44f05a5" x="158.26" y="92.80" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>8 photos, with light: 0.87 ± 0.06 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-m63a44f05a5" x="187.14" y="90.31" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g class="tip"><title>up to 24, Points: 1.18 ± 0.07 mm</title>
+<defs>
+<path id="parts-maaa6eec949" d="M -0 3.53 
+L 3.53 0 
+L 0 -3.53 
+L -3.53 -0 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-maaa6eec949" x="44.48" y="34.15" style="fill: var(--f-many); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>up to 24, with bias: 1.12 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-maaa6eec949" x="73.35" y="44.68" style="fill: var(--f-many); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>up to 24, with skin: 0.85 ± 0.04 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-maaa6eec949" x="102.23" y="93.45" style="fill: var(--f-many); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>up to 24, with contours: 0.81 ± 0.04 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-maaa6eec949" x="131.11" y="101.24" style="fill: var(--f-many); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>up to 24, with prior: 0.80 ± 0.04 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-maaa6eec949" x="159.99" y="104.06" style="fill: var(--f-many); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>up to 24, with light: 0.81 ± 0.05 mm</title>
+<g clip-path="url(#parts-pa3a3b005d0)">
+<use xlink:href="#parts-maaa6eec949" x="188.87" y="101.21" style="fill: var(--f-many); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="parts-pa3a3b005d0">
+<rect x="31.19" y="2.16" width="164.61" height="119.19"/>
+</clipPath>
+</defs>
+</svg><!-- end --><figcaption>Each part added in turn, on the ten people I tuned on. Bars are one standard error.</figcaption></figure>
     <p>Skin does most of the work, and contours help a little. I can’t show that the recognition guess or the light helps on real photos. I also tried giving the fit the true points and the true head poses from the scans, and that hardly changed the answer. The fit has been taught not to trust its evidence very far, so its prior holds it back even when the evidence is right. When I gave it true inputs, kept only the points and the prior, and told it to trust the points 20 times more, it got to 0.49 mm with 4 photos and 0.42 mm with 8. So I think the next step is evidence good enough to trust.</p>
     <p>I got this wrong the first time. On made-up people the second fit was 0.65 mm off, and I thought it was nearly done. On real photos it was 1.68 mm off, which is worse than the average face. The made-up people came from the same model that fits them, and I’d tuned it to them. The paper has that story, and a list of what I tried that didn’t help.</p>
 
@@ -163,10 +765,10 @@
       <li><b>Comb it.</b> Thousands of strands are laid over the layers. They take their colour from the picture, and follow the direction of the fine lines in it. Their length is a guess from how thick your hair is and whether it hangs below your ears, so a crop gets short ones.</li>
       <li><b>Check it against the photo.</b> The page draws the hair from where your camera is, and compares that with the frame it just saw, wherever both show hair. If the drawn hair is darker or redder than the photo, its colour moves towards the photo’s. If it’s grainier, the strands are made to stand out less. This runs a few times a second while you hold still, and it’s the same draw-and-compare loop that stage two uses for your skin.</li>
     </ol>
-    <svg class="diagram" viewBox="0 0 300 210" role="img" aria-label="A head seen from the front. Lines run out from it, in a fan above the centre and level at the sides, and each stops with a dot at the edge of the hair."><ellipse cx="150" cy="128" rx="54" ry="70" class="head"/><g class="rays"><path d="M184 113L238.6 105.5"/><circle cx="238.6" cy="105.5" r="2.6"/><path d="M182 106L233.2 87.7"/><circle cx="233.2" cy="87.7" r="2.6"/><path d="M179 100L223.1 72.3"/><circle cx="223.1" cy="72.3" r="2.6"/><path d="M174 94L211.4 58.7"/><circle cx="211.4" cy="58.7" r="2.6"/><path d="M169 90L198.1 46.8"/><circle cx="198.1" cy="46.8" r="2.6"/><path d="M163 86L182.0 38.9"/><circle cx="182.0" cy="38.9" r="2.6"/><path d="M156 85L164.2 37.4"/><circle cx="164.2" cy="37.4" r="2.6"/><path d="M149 84L147.3 40.7"/><circle cx="147.3" cy="40.7" r="2.6"/><path d="M142 85L131.7 44.5"/><circle cx="131.7" cy="44.5" r="2.6"/><path d="M135 87L115.1 46.4"/><circle cx="115.1" cy="46.4" r="2.6"/><path d="M129 91L96.4 49.3"/><circle cx="96.4" cy="49.3" r="2.6"/><path d="M124 96L78.8 58.2"/><circle cx="78.8" cy="58.2" r="2.6"/><path d="M120 102L67.9 74.3"/><circle cx="67.9" cy="74.3" r="2.6"/><path d="M117 109L65.6 93.8"/><circle cx="65.6" cy="93.8" r="2.6"/><path d="M116 116L68.7 112.3"/><circle cx="68.7" cy="112.3" r="2.6"/><path d="M120 126L62.0 126"/><circle cx="62.0" cy="126" r="2.6"/><path d="M180 126L238.0 126"/><circle cx="238.0" cy="126" r="2.6"/><path d="M120 138L65.3 138"/><circle cx="65.3" cy="138" r="2.6"/><path d="M180 138L234.7 138"/><circle cx="234.7" cy="138" r="2.6"/><path d="M120 150L70.7 150"/><circle cx="70.7" cy="150" r="2.6"/><path d="M180 150L229.3 150"/><circle cx="229.3" cy="150" r="2.6"/><path d="M120 162L74.5 162"/><circle cx="74.5" cy="162" r="2.6"/><path d="M180 162L225.5 162"/><circle cx="225.5" cy="162" r="2.6"/><path d="M120 174L74.6 174"/><circle cx="74.6" cy="174" r="2.6"/><path d="M180 174L225.4 174"/><circle cx="225.4" cy="174" r="2.6"/></g></svg>
+    <svg class="diagram" viewBox="0 0 300 210" role="img" aria-label="A head seen from the front. Lines run out from it, in a fan above the centre and level at the sides, and each stops with a dot at the edge of the hair."><path class="hair" d="M74.6 174.0C74.6 172.0 75.2 166.0 74.5 162.0C73.8 158.0 72.2 154.0 70.7 150.0C69.2 146.0 66.8 142.0 65.3 138.0C63.8 134.0 61.4 130.3 62.0 126.0C62.6 121.7 68.1 117.7 68.7 112.3C69.3 106.9 65.7 100.1 65.6 93.8C65.5 87.5 65.7 80.2 67.9 74.3C70.1 68.4 74.0 62.4 78.8 58.2C83.5 54.0 90.4 51.3 96.4 49.3C102.5 47.3 109.2 47.2 115.1 46.4C121.0 45.6 126.3 45.5 131.7 44.5C137.1 43.5 141.9 41.9 147.3 40.7C152.7 39.5 158.4 37.7 164.2 37.4C170.0 37.1 176.3 37.3 182.0 38.9C187.7 40.5 193.2 43.5 198.1 46.8C203.0 50.1 207.2 54.5 211.4 58.7C215.6 63.0 219.5 67.5 223.1 72.3C226.7 77.1 230.6 82.2 233.2 87.7C235.8 93.2 237.8 99.1 238.6 105.5C239.4 111.9 238.7 120.6 238.0 126.0C237.3 131.4 236.1 134.0 234.7 138.0C233.2 142.0 230.8 146.0 229.3 150.0C227.8 154.0 226.2 158.0 225.5 162.0C224.8 166.0 225.4 172.0 225.4 174.0L184 160L116 160Z"/><ellipse cx="150" cy="128" rx="54" ry="70" class="head"/><g class="rays"><path d="M184 113L238.6 105.5"/><circle cx="238.6" cy="105.5" r="3.2"/><path d="M182 106L233.2 87.7"/><circle cx="233.2" cy="87.7" r="3.2"/><path d="M179 100L223.1 72.3"/><circle cx="223.1" cy="72.3" r="3.2"/><path d="M174 94L211.4 58.7"/><circle cx="211.4" cy="58.7" r="3.2"/><path d="M169 90L198.1 46.8"/><circle cx="198.1" cy="46.8" r="3.2"/><path d="M163 86L182.0 38.9"/><circle cx="182.0" cy="38.9" r="3.2"/><path d="M156 85L164.2 37.4"/><circle cx="164.2" cy="37.4" r="3.2"/><path d="M149 84L147.3 40.7"/><circle cx="147.3" cy="40.7" r="3.2"/><path d="M142 85L131.7 44.5"/><circle cx="131.7" cy="44.5" r="3.2"/><path d="M135 87L115.1 46.4"/><circle cx="115.1" cy="46.4" r="3.2"/><path d="M129 91L96.4 49.3"/><circle cx="96.4" cy="49.3" r="3.2"/><path d="M124 96L78.8 58.2"/><circle cx="78.8" cy="58.2" r="3.2"/><path d="M120 102L67.9 74.3"/><circle cx="67.9" cy="74.3" r="3.2"/><path d="M117 109L65.6 93.8"/><circle cx="65.6" cy="93.8" r="3.2"/><path d="M116 116L68.7 112.3"/><circle cx="68.7" cy="112.3" r="3.2"/><path d="M120 126L62.0 126"/><circle cx="62.0" cy="126" r="3.2"/><path d="M180 126L238.0 126"/><circle cx="238.0" cy="126" r="3.2"/><path d="M120 138L65.3 138"/><circle cx="65.3" cy="138" r="3.2"/><path d="M180 138L234.7 138"/><circle cx="234.7" cy="138" r="3.2"/><path d="M120 150L70.7 150"/><circle cx="70.7" cy="150" r="3.2"/><path d="M180 150L229.3 150"/><circle cx="229.3" cy="150" r="3.2"/><path d="M120 162L74.5 162"/><circle cx="74.5" cy="162" r="3.2"/><path d="M180 162L225.5 162"/><circle cx="225.5" cy="162" r="3.2"/><path d="M120 174L74.6 174"/><circle cx="74.6" cy="174" r="3.2"/><path d="M180 174L225.4 174"/><circle cx="225.4" cy="174" r="3.2"/></g></svg>
     <p>It’s the same idea as the face. No view has to show everything, and they’re all solved together. My first version took a running average of the thickness at each place instead, and it left lumps and spikes.</p>
     <p>The first layered version looked like wire wool on a real webcam: grey, speckled and nearly black, on soft brown hair. Most of that was one mistake. A strand that half covered a pixel made the whole picture half see-through there, so the page behind showed through as white specks. The rest was lighting. The strands were lit a second time on top of the light already in the photo, and nothing checked the result against the photo. The last step does that now. On a made-up brown crop the drawn hair ended within 1% of the photo’s colour, and on a real clip of long dark hair within 4%. Without the check both were 6 to 14% too dark. Grain is only half solved. It matched on the crop, but on the long smooth hair the drawn strands still stand out about three times as much as the real ones.</p>
-    <figure class="pic wide"><img src="paper/hair.webp" width="1560" height="422" loading="lazy" alt="A drawn head of a woman with long dark hair, from the front, half from the side and from the side. The hair has fine strands and a slightly ragged edge beside the face."><figcaption>The hair it draws for the woman in the video above. The camera never saw the back of her head, so that part is a guess. Made from “head-pose-face-detection-female.mp4” by Intel Corporation, <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The face and hair are drawn, with colours from the frames.</figcaption></figure>
+    <figure class="pic wide"><img src="paper/hair.webp" width="1560" height="464" loading="lazy" alt="A drawn head of a woman with long dark hair, from the front, half from the side and from the side. The hair has fine strands and a slightly ragged edge beside the face."><figcaption>The hair it draws for the woman in the video above. The camera never saw the back of her head, so that part is a guess. Made from “head-pose-face-detection-female.mp4” by Intel Corporation, <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The face and hair are drawn, with colours from the frames.</figcaption></figure>
     <p>I tested it on hairstyles with a known shape, drawn from 40 angles with some wobble added. Seven are styles I worked with, and eight are random ones I didn’t tune anything to. These are for the random ones.</p>
     <div class="scroll"><table><thead><tr><th scope="col">Average error</th><th scope="col">First version</th><th scope="col">Now</th></tr></thead>
       <tbody><tr><th scope="row">Where an outline shows it</th><td>4.9&nbsp;mm</td><td>1.9&nbsp;mm</td></tr><tr><th scope="row">Everywhere else</th><td>7.0&nbsp;mm</td><td>6.0&nbsp;mm</td></tr><tr><th scope="row">Outline from behind and the sides</th><td>4.2&nbsp;mm</td><td>2.4&nbsp;mm</td></tr></tbody></table></div>

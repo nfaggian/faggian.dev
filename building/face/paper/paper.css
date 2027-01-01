@@ -1,27 +1,20 @@
-.paper{max-width:780px;--s1:#2a78d6;--s2:#1baf7a;--s3:#eda100}
-:root[data-theme=dark] .paper{--s1:#3987e5;--s2:#199e70;--s3:#c98500}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .paper{--s1:#3987e5;--s2:#199e70;--s3:#c98500}}
+.paper{max-width:780px}
 .paper h1{font-size:clamp(1.9rem,4.6vw,2.7rem);line-height:1.1}.paper .by{margin:0 0 10px}.paper header{padding-bottom:8px}
 .paper h2{margin:40px 0 12px}.paper h2:first-child{margin-top:0}.paper h3{font-size:1.12rem;font-weight:600;letter-spacing:-.01em;margin:28px 0 8px}
 .paper p{margin:0 0 15px}.paper li{margin:0 0 7px}.paper ul,.paper ol{padding-left:1.25em}
 .abstract{padding:22px 24px 8px;margin:22px 0 0;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
 .paper math{font-size:1.06em}.paper math[display=block]{margin:18px 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
-figure{margin:26px 0 20px}figure img{display:block;width:100%;height:auto;border-radius:10px;background:#fff}figcaption{margin-top:10px;font-size:.92rem;line-height:1.5;color:var(--muted)}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.chart{display:block;width:100%;height:auto;font-family:Geist,sans-serif}
-.chart .t{font-size:12.5px;font-weight:500;fill:var(--text)}.chart .n{font-size:11px;fill:var(--muted)}.chart .grid{stroke:var(--line);stroke-width:1}
-.chart path[class^=s]{fill:none;stroke-width:2;stroke-linejoin:round}.chart circle{stroke:var(--bg);stroke-width:2}
-.s1{stroke:var(--s1)}.s2{stroke:var(--s2);stroke-dasharray:5 3}.s3{stroke:var(--s3)}.c1{fill:var(--s1)}.c2{fill:var(--s2)}.c3{fill:var(--s3)}
-.key{display:flex;gap:18px;margin:0 0 8px!important;font-size:.92rem;color:var(--muted)}.key i{display:inline-block;width:18px;height:0;border-top:3px solid var(--s1);vertical-align:middle;margin-right:7px}.key .k2{border-top-style:dashed;border-color:var(--s2)}.key .k3{border-color:var(--s3)}
+figure{margin:26px 0 20px}figure img{display:block;width:100%;height:auto}figcaption{margin-top:10px;font-size:.92rem;line-height:1.5;color:var(--muted)}
+
 .paper .method h3{margin:0 0 14px}.paper .method .eqs math[display=block]{margin:5px 0;padding:0}.paper .method p{margin:0}.paper .method p.back{margin:10px 0 0}
-.steps{max-width:520px;margin:16px auto 0}.steps svg{display:block;width:100%;height:auto}
 details{margin:0 0 18px;font-size:.95rem}summary{cursor:pointer;color:var(--accent)}.paper td:last-child{font-weight:400}.paper td{white-space:nowrap}
 .refs{font-size:.92rem;padding-left:2em!important}.paper footer{margin-top:30px}.paper>ol:last-child{margin-bottom:56px}
 @media(max-width:600px){.paper table{font-size:.84rem}.paper td,.paper th{padding-right:8px}.pair{grid-template-columns:1fr}.abstract{padding:16px 16px 4px}}
 @media print{@page{size:A4;margin:17mm 16mm}:root{--bg:#fff!important;--surface:#fff!important;--text:#111!important;--muted:#555!important;--line:#ddd!important;--accent:#0b5cad!important}.nav,footer,.links{display:none}body{font-size:10.5pt;line-height:1.5}.wrap{padding:0;max-width:none}.paper h1{font-size:22pt}.paper h2{font-size:14pt;break-after:avoid}.paper h3{break-after:avoid}figure,table,math[display=block]{break-inside:avoid}header{padding-top:0}.method{zoom:.86;break-inside:auto}.method section{break-inside:avoid}.scroll{overflow:visible}td,th{padding-top:5px!important;padding-bottom:5px!important}a{text-decoration:none}}
 .paper .eq{position:relative;padding-right:44px;overflow-x:auto}.paper .eq .no{position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.92rem}
-.paper .sheet{background:#fff;border-radius:10px;padding:10px;max-width:520px;margin:0 auto}.paper .sheet.method{max-width:none;overflow-x:auto}.paper .sheet.method img{min-width:760px}.paper .sheet img{border-radius:0}
+.paper .sheet .plot{margin:0 auto}.paper .sheet.method{overflow-x:auto}.paper .sheet.method .plot{max-width:none;min-width:720px}
 .paper figure:has([src^=cover]) img,.paper figure:has([src^=contours]) img,.paper figure:has([src^=skin]) img{max-width:620px;margin:0 auto}
 .paper caption{caption-side:top;text-align:left;font-size:.92rem;color:var(--muted);padding:0 0 8px;line-height:1.45}.paper .scroll{margin:22px 0}
-@media print{.paper .sheet.method img{min-width:0}}
+@media print{.paper .sheet.method .plot{min-width:0}}
 .paper .scroll td:first-child,.paper .scroll th:first-child{white-space:normal}.paper #tab\:versions td,.paper #tab\:params td{white-space:normal}
 @media(max-width:600px){.paper .eq{padding-right:0}.paper .eq math{display:block;overflow-x:auto;overflow-y:hidden}.paper .eq .no{position:static;display:block;text-align:right;transform:none}.paper td{white-space:normal}.paper caption{white-space:normal}}
