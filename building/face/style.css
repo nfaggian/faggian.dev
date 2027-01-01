@@ -52,3 +52,6 @@ footer{border-top:1px solid var(--line);padding:22px 0;font-size:.9rem;color:var
   .panel{grid-template-columns:1fr;gap:20px;padding-top:10px}.buttons{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}.buttons .btn{padding:14px 6px;white-space:nowrap}
 }
 @media(max-height:500px) and (orientation:landscape){#stage:not([data-mode=idle]){height:calc(100svh - 64px);min-height:240px}}
+
+.text ol { padding-left: 1.3em; } .text ol li { margin: .45em 0; }
+.diagram { display: block; width: min(100%, 380px); margin: 1.2em auto; } .diagram .head { fill: var(--pane); stroke: var(--line); stroke-width: 1.5; } .diagram .rays path { stroke: var(--muted, #888); stroke-opacity: .55; stroke-width: 1; } .diagram .rays circle { fill: var(--accent); }
