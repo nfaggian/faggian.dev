@@ -4,8 +4,9 @@
 // hasn't seen, or the fit isn't sure of, fades out. The room's light is estimated and divided out
 // of each frame, so views from both sides match and the head can be lit again when it's drawn.
 import * as T from './lib/three.module.min.js';
+import { TH, RW, STRANDS, STEPS } from './hair.js';
 
-const SIZE = [1536, 1024], GLASS = [1024, 320], DEPTH = 384;   // texture sizes
+const SIZE = [1536, 1024], GLASS = [1024, 320], HAIR = [1024, 768], DEPTH = 384;   // texture sizes
 const CAP = 9;                                   // most weight a texel can hold, so better views can still change it
 
 // The camera image position of a model point. pose = (pixels per mm, tx, ty).
@@ -60,6 +61,16 @@ export function graphics(canvas) {
   return null;
 }
 
+/** The row under the head: how far it's turned in each, in radians (the page shows the canvas mirrored, so the left side ends up on the left), and how much of the height the row takes. */
+export const SIDES = [Math.PI / 2, Math.PI / 4, -Math.PI / 4, -Math.PI / 2], ROW = 0.22, HEAT = 0.22;
+/** The row of heat maps under that: the error from each side, then the difference from the average. */
+export const MAPS = [[Math.PI / 2, 1], [-Math.PI / 2, 1], [Math.PI / 2, 0], [-Math.PI / 2, 0]];
+/** Where the colours run out, in mm, for the difference (either way) and the error, and the colours. */
+export const MOST = [8, 4], COLOURS = [[[0.13, 0.4, 0.72], [0.9, 0.9, 0.88], [0.8, 0.25, 0.14]], [[0.95, 0.93, 0.87], [0.93, 0.6, 0.2], [0.5, 0.06, 0.22]]];
+const LABEL = 20;                                // pixels under each small view for its label
+export const turned = (a) => [Math.cos(a), 0, Math.sin(a), 0, 1, 0, -Math.sin(a), 0, Math.cos(a)];
+const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 export class View {
   constructor(canvas, context, model, ao, eyes) {
     Object.assign(this, { canvas, model, ao, eyes });
@@ -68,6 +79,7 @@ export class View {
     this.camera = new T.PerspectiveCamera(24, 1, 100, 3000); this.camera.position.set(0, 0, 780);
     const mip = { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter };
     this.atlas = [target(...SIZE, mip), target(...SIZE, mip)]; this.glass = [target(...GLASS, mip), target(...GLASS, mip)];
+    this.locks = [0, 1].map(() => { const t = target(...HAIR, mip); t.texture.wrapS = T.RepeatWrapping; return t; });
     this.depth = target(DEPTH, DEPTH, { depthBuffer: true, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
     this.blank = new T.DataTexture(new Uint8Array([0, 0, 255, 255]), 1, 1); this.blank.needsUpdate = true;
     const mask = this.mask = new T.DataTexture(new Uint8Array(256 * 256 * 4), 256, 256); mask.minFilter = mask.magFilter = T.LinearFilter;
@@ -77,8 +89,9 @@ export class View {
       old: { value: null }, rate: { value: 1 }, hold: { value: 1 }, lids: { value: new T.Vector2(1, 1) }, lips: { value: 1 }, lenses: { value: 0 },
       eyeL: { value: new T.Vector3(...eyes[0]) }, eyeR: { value: new T.Vector3(...eyes[1]) },
     };
-    this.makeHead(); this.makeGlasses(); this.makePainters(); this.makeTruth();
-    this.offset = [0, 0]; this.clear(); this.resize();
+    this.makeHead(); this.makeGlasses(); this.makeHair(); this.makePainters(); this.makeTruth();
+    this.sheet = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { map: { value: null } }, depthTest: false, depthWrite: false, transparent: true, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 v; uniform sampler2D map; void main() { gl_FragColor = texture2D(map, v); }' }));
+    this.sheet.frustumCulled = false; this.sheetScene = new T.Scene(); this.sheetScene.add(this.sheet); this.offset = [0, 0]; this.clear(); this.resize();
   }
 
   dispose() { this.gl.dispose(); this.gl.forceContextLoss(); }
@@ -86,7 +99,7 @@ export class View {
   /* ---------- geometry ---------- */
   makeHead() {
     const M = this.model, n = M.rv.length, g = this.geometry = new T.BufferGeometry(), a = (k, d, dyn) => { const b = new T.BufferAttribute(new Float32Array(n * d), d); if (dyn) b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b.array; };
-    this.pos = a('position', 3, true); this.nor = a('normal', 3, true); this.err = a('err', 1, true); this.shift = a('shift', 2, true);
+    this.pos = a('position', 3, true); this.nor = a('normal', 3, true); this.err = a('err', 1, true); this.shift = a('shift', 2, true); a('heat', 2, true);
     const L = layout(M, this.ao, this.eyes); for (const [k, d] of [['atlas', 2], ['part', 1], ['ao', 1], ['inner', 1]]) a(k, d).set(L[k]);
     g.setIndex(new T.BufferAttribute(L.tri, 1));
     this.normals = new Float32Array(M.nv * 3);
@@ -107,10 +120,10 @@ export class View {
       float lobe(float nh, float a) { float d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14 * d * d); }
       void main() {
         bool eye = vPart > 2.5, mouth = vPart > 1.5 && !eye;
-        float sure = 1.0 - smoothstep(3.5, 7.5, vErr);
+        float sure = 1.0 - smoothstep(9.0, 16.0, vErr);
         vec4 t = mouth ? vec4(vec3(0.5, 0.32, 0.28) , 1.0) : look(vAtlas);
-        float near = mouth ? 1.0 : max(t.a, max(textureLod(atlasMap, vAtlas, 3.5).a, textureLod(atlasMap, vAtlas, 6.0).a * 0.7));
-        float seen = smoothstep(0.01, 0.16, near) * sure; if (eye || mouth) seen = begun;
+        float near = mouth ? 1.0 : max(max(t.a, textureLod(atlasMap, vAtlas, 3.5).a), vPart < 0.5 ? max(textureLod(atlasMap, vAtlas, 5.5).a, textureLod(atlasMap, vAtlas, 7.2).a * 0.4) : 0.0);
+        float seen = smoothstep(0.0008, 0.03, near) * sure; if (eye || mouth) seen = begun;
         if (wire > 0.5) { gl_FragColor = vec4(line, 1.0) * (0.05 + 0.5 * seen); return; }
         vec3 V = normalize(-vP), N = normalize(vN); if (!gl_FrontFacing) N = -N;
         vec3 base = mix(clay, mix(vec3(luma(t.rgb)), t.rgb, 0.86), photo); if (mouth && photo < 0.5) base = clay * 0.6;
@@ -145,6 +158,10 @@ export class View {
     const first = make({ colorWrite: false, transparent: false }); first.renderOrder = -1;   // depth only, so just the nearest surface is drawn
     this.skinMesh = make({ depthFunc: T.LessEqualDepth }); this.wireMesh = make({ wireframe: true, depthFunc: T.LessEqualDepth }); this.wireMesh.visible = false;
     this.body = new T.Group(); this.body.position.set(0, 14, -20); this.body.add(first, this.skinMesh, this.wireMesh);
+    const vec = (c) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`, ramp = ([a, b, c]) => `mix(mix(${vec(a)}, ${vec(b)}, min(1.0, t * 2.0)), ${vec(c)}, max(0.0, t * 2.0 - 1.0))`; this.which = { value: 0 };
+    this.heatMesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { which: this.which }, side: T.DoubleSide, vertexShader: 'attribute vec2 heat; attribute float part; varying vec2 h; varying vec3 n; varying float p; void main() { h = heat; p = part; n = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 h; varying vec3 n; varying float p; uniform float which; void main() { float t = clamp(which < 0.5 ? h.x * 0.5 + 0.5 : h.y, 0.0, 1.0); vec3 c = which < 0.5 ? ${ramp(COLOURS[0])} : ${ramp(COLOURS[1])}; if (p > 1.5) c = vec3(0.45); gl_FragColor = vec4(c * (0.62 + 0.42 * abs(normalize(n).z) + 0.1 * normalize(n).y), 1.0); }` }));
+    this.heatMesh.frustumCulled = false; this.heatMesh.visible = false; this.body.add(this.heatMesh);
     this.head = new T.Group(); this.head.add(this.body); this.scene = new T.Scene(); this.scene.add(this.head);
   }
 
@@ -166,6 +183,58 @@ export class View {
     m.frustumCulled = false; m.renderOrder = 2; m.visible = false; this.body.add(m);
   }
 
+  /** Hair: a surface painted from the camera, and strands over it that take their colour from that paint. */
+  makeHair() {
+    const g = this.hairGeometry = new T.BufferGeometry(), across = TH + 1, n = across * RW, a = (k, d) => { const b = new T.BufferAttribute(new Float32Array(n * d), d); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b.array; };
+    for (const [k, d] of [['position', 3], ['normal', 3], ['flow', 3], ['show', 2], ['atlas', 2]]) a(k, d); const uv = g.attributes.atlas.array, id = [];
+    for (let j = 0; j < RW; j++) for (let i = 0; i < across; i++) { uv[(j * across + i) * 2] = i / TH; uv[(j * across + i) * 2 + 1] = (j + 0.5) / RW; if (j < RW - 1 && i < TH) { const o = j * across + i; id.push(o, o + 1, o + across, o + 1, o + across + 1, o + across); } }
+    g.setIndex(id);
+    this.hairLook = { map: { value: null }, photo: this.look.photo, clay: this.look.clay, skin: this.shared.skin, show: { value: 0 }, tone: { value: new T.Vector3(0.05, 0.035, 0.025) } };
+    const common = `uniform sampler2D map; uniform vec3 clay, skin, tone; uniform float photo, show;
+      vec4 look(vec2 uv, float lod) { vec4 t = textureLod(map, uv, lod); for (int i = 2; i < 9; i++) t += textureLod(map, uv, float(i)) * 0.04 * max(0.0, 1.0 - t.a * 12.0); return vec4((t.rgb + tone * 2e-4) / (t.a + 2e-4), t.a); }
+      // Hair shines in a band across the strands. One band is white, the other takes the hair's colour.
+      vec3 shine(vec3 base, vec3 F, vec3 N, vec3 V) { vec3 L = normalize(vec3(-0.5, 0.55, 0.9)), H = normalize(L + V); float a = dot(normalize(F + N * 0.12), H), b = dot(normalize(F - N * 0.16), H), on = smoothstep(-0.3, 0.4, dot(N, L));
+        float fl = dot(F, L), body = sqrt(max(0.0, 1.0 - fl * fl)) * mix(0.35, 1.0, clamp(dot(N, L) * 0.6 + 0.4, 0.0, 1.0));
+        vec3 sky = mix(vec3(0.38, 0.37, 0.37), vec3(0.72, 0.75, 0.8), N.y * 0.5 + 0.5);
+        return base * (0.15 + sky * 0.6 + body * 0.6) + on * (pow(max(0.0, 1.0 - a * a), 60.0) * (0.006 + 0.25 * dot(base, vec3(0.33))) * vec3(1.0) + pow(max(0.0, 1.0 - b * b), 18.0) * 0.5 * base); }`;
+    const blend = { transparent: true, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, side: T.DoubleSide };
+    const shell = (o) => { const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.hairLook, solid: { value: o ? 1 : 0 } }, ...blend, ...o,
+      vertexShader: 'attribute vec2 atlas, show; attribute vec3 flow; varying vec2 vAt, vShow; varying vec3 vN, vF, vP; void main() { vAt = atlas; vShow = show; vN = normalMatrix * normal; vF = normalMatrix * flow; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
+      fragmentShader: `varying vec2 vAt, vShow; varying vec3 vN, vF, vP; uniform float solid; ${common}
+        void main() { vec4 t = look(vAt, 0.0); vec3 N = normalize(vN), V = normalize(-vP); if (!gl_FrontFacing) N = -N;
+          // At the hairline, go by whether the picture there looks more like hair or more like skin.
+          float a = vShow.x; if (t.a > 0.02) { vec3 h = log(tone + 0.02), c = log(t.rgb + 0.02), k = log(skin + 0.02); float dh = distance(c, h), dk = distance(c, k); a += 0.55 * (dk / (dh + dk + 0.01) - 0.5) * (1.0 - smoothstep(0.8, 1.0, vShow.x)) * smoothstep(0.02, 0.2, vShow.x); }
+          a = smoothstep(0.42, 0.72, a) * mix(0.5, 1.0, smoothstep(0.5, 0.85, vShow.y)) * show;   // the back of the head is a guess until it's seen
+          if (solid > 0.5 ? a < 0.3 : a < 0.01) discard;
+          vec3 base = mix(clay * 0.7, t.rgb * 0.6, photo); gl_FragColor = vec4(pow(clamp(shine(base, normalize(vF), N, V), 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); }` })); m.frustumCulled = false; return m; };
+    const under = shell({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); under.renderOrder = 0.5; const top = shell(); top.renderOrder = 0.6; top.material.depthFunc = T.LessEqualDepth; top.material.depthWrite = false;
+    // Strands are ribbons that always face the camera.
+    const s = this.strandGeometry = new T.BufferGeometry(), per = STEPS + 1, v = STRANDS * per * 2, put = (k, d) => { const b = new T.BufferAttribute(new Float32Array(v * d), d); if (k !== 'extra') b.setUsage(T.DynamicDrawUsage); s.setAttribute(k, b); return b.array; };
+    put('position', 3); put('along', 3); put('side', 1); put('at', 2); put('normal', 3); const extra = put('extra', 2), ids = new Uint32Array(STRANDS * STEPS * 6); let w = 0;
+    for (let i = 0; i < STRANDS; i++) { const tint = ((i * 0.618034) % 1); for (let k = 0; k < per; k++) { const o = (i * per + k) * 2; extra.set([tint, k / STEPS, tint, k / STEPS], o * 2); if (k < STEPS) { ids.set([o, o + 1, o + 2, o + 1, o + 3, o + 2], w); w += 6; } } }
+    s.setIndex(new T.BufferAttribute(ids, 1));
+    const strands = new T.Mesh(s, new T.ShaderMaterial({ uniforms: this.hairLook, side: T.DoubleSide,
+      vertexShader: `attribute vec3 along; attribute float side; attribute vec2 at, extra; varying vec3 vC, vN, vF, vP; ${common}
+        void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vF = normalize(normalMatrix * along + vec3(1e-5)); vN = normalize(normalMatrix * normal); vec3 V = normalize(-p.xyz); p.xyz += normalize(cross(vF, V) + vec3(1e-5)) * side * show; vP = p.xyz;
+          vec4 t = look(at, 1.0); float d = extra.x; vC = mix(clay * 0.7, t.rgb, photo) * (0.78 + 0.5 * d * d) * mix(0.85, 1.06, extra.y); gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `varying vec3 vC, vN, vF, vP; ${common} void main() { gl_FragColor = vec4(pow(clamp(shine(vC, normalize(vF), normalize(vN), normalize(-vP)), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); }` })); strands.frustumCulled = false; strands.renderOrder = 0.7;
+    this.hairMesh = new T.Group(); this.hairMesh.add(under, top, strands); this.hairMesh.visible = false; this.body.add(this.hairMesh);
+  }
+  showHair(amount) { if (this.hairLook) this.hairLook.show.value = amount; this.hairy = amount > 0.02; }
+  /** Copy the hair's surface in, and some of its strands. */
+  setHair(hair, count) {
+    this.top = Math.max(this.top || 0, hair.top + (hair.top - (this.top || hair.top)) * 0.1);
+    this.hairLook.tone.value.set(...hair.tone); const g = this.hairGeometry.attributes, { pos, nor, flow, line: show, sure } = hair, across = TH + 1;
+    for (let j = 0; j < RW; j++) for (let i = 0; i < across; i++) { const o = j * TH + i % TH, q = j * across + i; for (let k = 0; k < 3; k++) { g.position.array[q * 3 + k] = pos[o * 3 + k]; g.normal.array[q * 3 + k] = nor[o * 3 + k]; g.flow.array[q * 3 + k] = flow[o * 3 + k]; } g.show.array[q * 2] = show[o] * smoothstep(0, 8, j); g.show.array[q * 2 + 1] = sure[o]; }
+    for (const k of ['position', 'normal', 'flow', 'show']) g[k].needsUpdate = true;
+    if (!count) return; const [a, b] = hair.grow(count), s = this.strandGeometry.attributes, per = STEPS + 1, { strand, width } = hair, q = [0, 0, 0];
+    for (let n = a; n < b; n++) for (let k = 0; k < per; k++) {
+      const i = n * per + k, o = i * 3, p = (n * per + Math.max(0, k - 1)) * 3, m = (n * per + Math.min(STEPS, k + 1)) * 3, w = i * 2; hair.place(strand[o], strand[o + 1], strand[o + 2], q); const c = Math.min(RW - 1, Math.round(q[1])) * TH + Math.round(q[0]) % TH;
+      for (const e of [0, 1]) { const h = w + e; for (let d = 0; d < 3; d++) { s.position.array[h * 3 + d] = strand[o + d]; s.along.array[h * 3 + d] = strand[m + d] - strand[p + d]; s.normal.array[h * 3 + d] = nor[c * 3 + d]; } s.side.array[h] = (e ? 1 : -1) * width[i]; s.at.array[h * 2] = q[0] / TH; s.at.array[h * 2 + 1] = (Math.min(RW - 1, q[1]) + 0.5) / RW; }
+    }
+    for (const [k, d] of [['position', 3], ['along', 3], ['normal', 3], ['side', 1], ['at', 2]]) { s[k].clearUpdateRanges(); s[k].addUpdateRange(a * per * 2 * d, (b - a) * per * 2 * d); s[k].needsUpdate = true; }
+  }
+
   makePainters() {
     const u = this.shared, plain = { depthTest: false, depthWrite: false, blending: T.NoBlending, side: T.DoubleSide };
     const scene = (geometry, material, before) => { const s = new T.Scene(), m = new T.Mesh(geometry, material); m.frustumCulled = false; if (before) s.add(before); s.add(m); return s; };
@@ -182,9 +251,9 @@ export class View {
         void main() { if ((vPart > 1.5 && vPart < 2.5) || !(vFace > 0.1) || vImg != clamp(vImg, 0.002, 0.998)) discard;
           vec4 o = textureLod(old, vAt, 0.0);
           bool eye = vPart > 2.5;
-          vec4 k = kind(vImg); float w = rate * pow(vFace, eye ? 3.0 : 4.0);
+          vec4 k = kind(vImg); float w = rate * pow(vFace, 3.0);
           // Leave out glasses, whatever covers the face, and anything the nose hides from the camera.
-          w *= (1.0 - smoothstep(0.08, 0.3, k.r)) * smoothstep(0.55, 0.9, max(k.b, k.g));
+          w *= (1.0 - smoothstep(0.08, 0.3, k.r)) * smoothstep(0.55, 0.9, k.b);
           if (!eye && vZ < texture2D(depth, vFlat).r - 3.5) discard;
           float a = 1.0 - smoothstep(15.0, 24.0, vZone.x), b = 1.0 - smoothstep(15.0, 24.0, vZone.y);
           w *= mix(1.0, eye ? lids.x : max(lids.x, 0.04), a) * mix(1.0, eye ? lids.y : max(lids.y, 0.04), b) * mix(1.0, lips, smoothstep(-22.0, -32.0, vLow) * (1.0 - smoothstep(-80.0, -92.0, vLow)) * (1.0 - smoothstep(0.7, 1.0, vInner)));
@@ -203,6 +272,16 @@ export class View {
           float m = smoothstep(0.2, 0.6, kind(vImg).r), w = clamp(rate * 0.35 * pow(vFace, 5.0), 0.0, 1.0);
           vec3 c = linear(texture2D(video, vImg).rgb) * skin / max((light * vec4(1.0, 0.0, 0.0, 1.0)).rgb, skin * 0.22);
           gl_FragColor = mix(o, vec4(min(c, 1.5) * m, m), w); }` }), copy(this.oldGlass));
+    this.oldLocks = { value: null }; this.hairRate = { value: 1 };
+    this.locksScene = scene(this.hairGeometry, new T.ShaderMaterial({ ...plain, uniforms: { ...u, old: this.oldLocks, rate: this.hairRate },
+      vertexShader: `attribute vec2 atlas; ${CAMERA} varying vec2 vImg, vAt; varying float vFace, vZ;
+        void main() { vec3 c = turned(position); vec2 px = project(c); vAt = atlas; vImg = px / size + 0.5; vZ = c.z; vFace = dot(normalize(turned(normal)), normalize(vec3(-px / focal, 1.0))); gl_Position = vec4(atlas * 2.0 - 1.0, 0.0, 1.0); }`,
+      // Keep the best look at each place, because averaging views would blur the strands away.
+      fragmentShader: `${FRAME} varying vec2 vImg, vAt; varying float vFace, vZ; uniform sampler2D old; uniform float rate;
+        void main() { vec4 o = textureLod(old, vAt, 0.0); gl_FragColor = o; if (!(vFace > 0.1) || vImg != clamp(vImg, 0.003, 0.997) || vZ < texture2D(depth, vImg).r - 4.0) return;
+          float w = smoothstep(0.6, 0.96, kind(vImg).g) * pow(vFace, 3.0) * rate; if (w < 0.01) return;
+          vec3 c = linear(texture2D(video, vImg).rgb) * skin / max((light * vec4(1.0, 0.0, 0.0, 0.75)).rgb, skin * 0.22);
+          float k = smoothstep(-0.12, 0.2, w - o.a * 0.97) * 0.7; gl_FragColor = vec4(mix(o.rgb / max(o.a, 1e-4), min(c, 1.5), o.a < 0.01 ? 1.0 : k), 1.0) * mix(o.a, max(w, o.a * 0.97), o.a < 0.01 ? 1.0 : k); }` }), copy(this.oldLocks));
   }
 
   /** The made-up person, as the made-up camera sees them. */
@@ -236,12 +315,15 @@ export class View {
   setTruth(verts) { const a = this.truthGeometry.attributes; this.fill(verts, a.position.array, a.normal.array, this.truthGeometry); }
   spreadTo(values, dims, name) { const { rv } = this.model, a = this.geometry.attributes[name]; for (let i = 0; i < rv.length; i++) for (let k = 0; k < dims; k++) a.array[i * dims + k] = values[rv[i] * dims + k]; a.needsUpdate = true; }
 
+  /** What the heat maps show, at each vertex: difference from the average along the skin's normal, and error, in mm. */
+  setHeat(apart, error) { const { rv } = this.model, a = this.geometry.attributes.heat; for (let i = 0; i < rv.length; i++) { a.array[i * 2] = apart[rv[i]] / MOST[0]; a.array[i * 2 + 1] = error[rv[i]] / MOST[1]; } a.needsUpdate = true; }
+
   /* ---------- painting ---------- */
   useVideo(source) { this.video?.dispose(); this.video = source && new T.CanvasTexture(source); if (this.video) { this.video.generateMipmaps = false; this.video.minFilter = T.LinearFilter; } this.shared.video.value = this.video; }
   useMask(data, crop) { if (data) { this.mask.image.data.set(data); this.mask.needsUpdate = true; this.shared.crop.value.set(...crop); } this.shared.mask.value = data ? this.mask : this.blank; }
 
   /** Add the current frame to the texture. light: 3 rows of 4, how each colour changes with the way the skin faces. */
-  bake(pose, size, f, { rate, hold, light, skin, lids, lips, glasses }) {
+  bake(pose, size, f, { rate, hold, light, skin, lids, lips, glasses, hair }) {
     const u = this.shared, { gl, camera } = this; this.video.needsUpdate = true; this.look.begun.value = Math.min(1, this.look.begun.value + 0.3);
     u.R.value.set(...pose.R); u.pose.value.set(pose.s, ...pose.t); u.size.value.set(...size); u.focal.value = f; u.rate.value = rate; u.hold.value = hold * CAP;
     u.light.value.set(...light[0], ...light[1], ...light[2], 0, 0, 0, 1); u.skin.value.set(...skin); u.lids.value.set(...lids); u.lips.value = lips; u.lenses.value = glasses ? 1 : 0;
@@ -249,29 +331,40 @@ export class View {
     pass(gl, this.depth, this.depthScene, camera);
     this.old.value = this.atlas[0].texture; pass(gl, this.atlas[1], this.bakeScene, camera); this.atlas.reverse();
     if (glasses) { this.oldGlass.value = this.glass[0].texture; pass(gl, this.glass[1], this.glassScene, camera); this.glass.reverse(); }
+    if (hair) { this.hairRate.value = hair; this.oldLocks.value = this.locks[0].texture; pass(gl, this.locks[1], this.locksScene, camera); this.locks.reverse(); }
   }
 
   /** Forget part of what was painted, when the shape under it has changed. */
-  clear() { const { gl } = this; this.look.begun.value = 0; gl.setClearColor(0, 0); for (const t of [...this.atlas, ...this.glass]) { gl.setRenderTarget(t); gl.clear(); } gl.setRenderTarget(null); }
+  clear() { const { gl } = this; this.look.begun.value = 0; gl.setClearColor(0, 0); this.showHair(0); this.top = 0; for (const t of [...this.atlas, ...this.glass, ...this.locks]) { gl.setRenderTarget(t); gl.clear(); } gl.setRenderTarget(null); }
 
   /* ---------- drawing ---------- */
-  setStyle(style, ink, dark) { this.look.photo.value = style === 'photo' ? 1 : 0; this.look.wire.value = style === 'mesh' ? 1 : 0; this.skinMesh.visible = style !== 'mesh'; this.wireMesh.visible = style === 'mesh'; this.look.line.value.set(ink).convertLinearToSRGB(); this.look.dark.value = dark ? 1 : 0; this.style = style; }
+  setStyle(style, ink, dark) { this.fresh = 0; this.look.photo.value = style === 'photo' ? 1 : 0; this.look.wire.value = style === 'mesh' ? 1 : 0; this.skinMesh.visible = style !== 'mesh'; this.wireMesh.visible = style === 'mesh'; this.look.line.value.set(ink).convertLinearToSRGB(); this.look.dark.value = dark ? 1 : 0; this.style = style; }
   setGlasses(amount, move) { this.glassLook.show.value = amount; this.glasses = amount > 0.02; if (move) { this.glassGeometry.userData.y ||= Float32Array.from(this.glassGeometry.attributes.position.array); const a = this.glassGeometry.attributes.position, b = this.glassGeometry.userData.y; for (let i = 0; i < b.length; i++) a.array[i] = b[i] + move[i % 3]; a.needsUpdate = true; } }
 
   resize() {
-    const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return;
-    this.gl.setSize(w, h, false); this.camera.aspect = w / h;
-    this.camera.fov = w < h ? 2 * Math.atan(Math.tan(0.19) * h / w * 0.95) * 57.3 : 26.5; this.camera.updateProjectionMatrix();
+    const { clientWidth: w, clientHeight: h } = this.canvas; if (!w || !h) return; const d = this.gl.getPixelRatio();
+    this.gl.setSize(w, h, false); const low = Math.round(h * (ROW + HEAT)); Object.assign(this, { w, h, low, pad: w < 500 ? 50 : 0 }); this.row?.dispose(); this.row = new T.WebGLRenderTarget(Math.ceil(w / 4 * d) * 4, Math.ceil(low * d), { samples: 4 }); this.fresh = 0;
+    this.sheet.material.uniforms.map.value = this.row.texture;
   }
+  /** Fit the head, and however much hair it has, into a space. */
+  aim(w, h, close) { const c = this.camera, top = Math.max(150, this.top || 0), low = close ? -115 : -150, mid = (top + low) / 2 + 14, tall = (top - low) / 2 + 12, k = Math.max(tall, (close ? 118 : 112) * h / w); c.aspect = w / h; c.fov = 2 * Math.atan(k / 780) * 57.3; c.position.y = mid; c.updateProjectionMatrix(); }
 
   turn(group, R, offset) {
     group.quaternion.setFromRotationMatrix(new T.Matrix4().set(R[0], R[1], R[2], 0, R[3], R[4], R[5], 0, R[6], R[7], R[8], 0, 0, 0, 0, 1));
     if (offset) group.quaternion.premultiply(new T.Quaternion().setFromEuler(new T.Euler(offset[1], offset[0], 0, 'XYZ')));
   }
   draw(R) {
-    const { gl } = this; this.turn(this.head, R, this.offset);
-    this.look.atlasMap.value = this.atlas[0].texture; this.glassLook.map.value = this.glass[0].texture; this.glassMesh.visible = !!this.glasses && this.style === 'photo';
-    gl.setClearColor(0, 0); gl.clear(); gl.render(this.scene, this.camera);
+    const { gl, w, h, low, pad, row } = this; if (!w) return; this.turn(this.head, R, this.offset);
+    this.look.atlasMap.value = this.atlas[0].texture; this.glassLook.map.value = this.glass[0].texture; this.hairLook.map.value = this.locks[0].texture; this.hairMesh.visible = !!this.hairy && this.style !== 'mesh'; this.glassMesh.visible = !!this.glasses && this.style === 'photo';
+    gl.setClearColor(0, 0); gl.clear(); this.aim(w, h - low - pad); gl.setViewport(0, low, w, h - low - pad); gl.render(this.scene, this.camera);
+    // The rows of small views. Draw one a frame, and keep the others.
+    const wide = row.width / 4, d = row.height / low, gap = LABEL * d, heatTall = Math.round(row.height * HEAT / (ROW + HEAT)), solids = this.body.children.filter((m) => m !== this.heatMesh), was = solids.map((m) => m.visible);
+    for (let k = 0; k < (this.fresh ? 1 : 8); k++) {
+      const i = this.fresh ? this.fresh % 8 : k, heat = i > 3, y = heat ? 0 : heatTall, tall = heat ? heatTall : row.height - heatTall, [angle, which] = heat ? MAPS[i - 4] : [SIDES[i]];
+      row.viewport.set(i % 4 * wide, y, wide, tall); row.scissor.copy(row.viewport); row.scissorTest = true; gl.setRenderTarget(row); gl.clear(); const room = tall - gap - (heat ? 15 * d : 0); row.viewport.set(i % 4 * wide, y + gap, wide, room); gl.setRenderTarget(row);
+      if (heat) { solids.forEach((m) => { m.visible = false; }); this.heatMesh.visible = true; this.which.value = which; } this.turn(this.head, turned(angle)); this.aim(wide, room, true); gl.render(this.scene, this.camera); if (heat) { solids.forEach((m, j) => { m.visible = was[j]; }); this.heatMesh.visible = false; }
+    }
+    this.fresh++; gl.setRenderTarget(null); gl.setViewport(0, 0, w, low); gl.render(this.sheetScene, this.camera); gl.setViewport(0, 0, w, h);
   }
 
   /** Draw the true head as a given camera would see it. Returns the area used, in canvas pixels. */

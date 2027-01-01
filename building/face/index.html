@@ -32,7 +32,9 @@
     <div class="pane left"><span class="tag" id="left-label">Your camera</span>
       <div class="mirror"><video id="video" playsinline muted></video><canvas id="seen" aria-hidden="true"></canvas></div></div>
     <div class="pane right"><span class="tag">The model’s fit</span>
-      <canvas id="head" tabindex="0" role="img" aria-label="3D head. Drag, or use the arrow keys, to turn it."></canvas>
+      <canvas id="head" tabindex="0" role="img" aria-label="3D head, with side views and heat maps under it. Drag, or use the arrow keys, to turn it."></canvas>
+      <ul class="sides" aria-hidden="true"><li>Left side</li><li>Half left</li><li>Half right</li><li>Right side</li></ul>
+      <div class="maps"><div><span>From the average face</span><p><i id="apart-low"></i><b id="apart-scale"></b><i id="apart-high"></i></p></div><div><span id="error-label">Expected error</span><p><i>0</i><b id="error-scale"></b><i id="error-high"></i></p></div></div>
       <fieldset class="seg"><legend class="sr">How to draw the head</legend>
         <label><input type="radio" name="style" value="photo" checked><span>Photo</span></label><label><input type="radio" name="style" value="shape"><span>Shape</span></label><label><input type="radio" name="style" value="mesh"><span>Mesh</span></label>
       </fieldset></div>
@@ -72,14 +74,20 @@
     <p class="small">These replace the two totals above. W<sub>i</sub> holds the weights for view i.</p>
     <p>The glasses themselves are kept off the skin and drawn on a curved sheet in front of the eyes, which is roughly where a pair sits.</p>
 
+    <h2>Hair</h2>
+    <p>The face model is bald, so hair gets a surface of its own, outside the scalp. Each view adds to another set of running totals: where there’s hair, and how far it stands out, which is read from its outline. Then thousands of strands are laid over that surface. They take their colour from the picture, and they follow the direction of the fine lines in it.</p>
+    <p>Your camera doesn’t see the back of your head, so the hair there is a guess from the sides until you turn.</p>
+
     <h2>Showing only what it knows</h2>
     <p>The same total also says how sure the fit is. Before the first view, any face is possible. Each view narrows that down, and what’s left over is an expected error in millimetres for each part of the head. The page fades out the parts where that’s still large, and the parts the camera hasn’t had a decent look at. What’s left is a faint outline of the average head, and it fills in as you turn.</p>
+    <p>The heat maps under the head show the same thing in numbers. One is how far your face is from the average one, out in red and in in blue. The other is the error. With your own face that’s the fit’s own estimate, which is likely to be too hopeful, because it doesn’t know the detector’s habits. With a made-up face it’s the actual error.</p>
     <p>There’s also a layer of small corrections on top of the 50 numbers. Each landmark can move a little way off the model, but only once several views agree that it should. That’s where features the model can’t make come from.</p>
 
     <h2>How close does it get?</h2>
     <p>I can’t check your face without a scanner, but I can check made-up ones, because their true shape is known. These are averages over 40 random faces, with detector noise added.</p>
     <div class="bars"><span>The average face</span><i class="ref" style="--v:1.000">2.6 mm</i><span>1 view</span><i style="--v:0.415">1.1 mm</i><span>5 views</span><i style="--v:0.390">1.0 mm</i><span>20 views</span><i style="--v:0.337">0.9 mm</i></div>
     <p class="small">Average distance from the true surface, after lining the two up. The made-up faces come from the same model that fits them, so a real face will be further off.</p>
+    <p>That test adds noise to the landmarks but doesn’t use the real detector. So I also rendered nine made-up people as a phone would film them, and ran the real detector on the pictures. That’s harder. The average face was 1.4 mm from the true surface, and the fit only got that down to 1.2 mm. With perfect landmarks it would have been 0.6 mm, so most of what’s left comes from the detector.</p>
     <p>To see what the additions are worth, I made the faces harder. They have bumps the model can’t make, glasses that pull nearby points 3 mm towards the frame, or a beard that puts the jaw 8 mm out. This is the error after 20 views.</p>
     <div class="scroll"><table><thead><tr><th scope="col">Made-up face</th><th scope="col">Every point equal</th><th scope="col">With weights</th><th scope="col">Weights and corrections</th></tr></thead>
       <tbody><tr><th scope="row">No glasses or beard</th><td>1.2 mm</td><td>1.2 mm</td><td>1.0 mm</td></tr><tr><th scope="row">Glasses</th><td>1.5 mm</td><td>1.3 mm</td><td>1.2 mm</td></tr><tr><th scope="row">Beard</th><td>1.7 mm</td><td>1.3 mm</td><td>1.2 mm</td></tr></tbody></table></div>
@@ -89,15 +97,16 @@
     <ul>
       <li>It can’t tell a small face nearby from a large one far away, so size is a guess.</li>
       <li>It only knows the range of faces it was built from. Anything outside that gets pulled towards the average.</li>
-      <li>Hair and beards have no shape of their own. They’re painted on the surface, so a short beard looks right and a long one stops at the chin.</li>
+      <li>Beards are painted on the skin, so a short one looks right and a long one stops at the chin.</li>
+      <li>Hair is one surface, so gaps, buns and loose curls get smoothed over. Dark hair against a dark background can be missed.</li>
       <li>Very thin or clear frames can be missed, and then they end up on the skin. Strong reflections in the lenses can too.</li>
       <li>The landmark detector makes the same small mistakes in every frame, and more views don’t fix those.</li>
     </ul>
 
     <h2>What’s old and what’s new</h2>
     <p>The way views are combined comes from <a href="https://research.monash.edu/en/publications/3d-morphable-model-fitting-from-multiple-views/">3D morphable model fitting from multiple views</a>, and the head tracking follows <a href="https://bridges.monash.edu/articles/report/Using_the_EKF_for_3D_Morphable_Model_Parameter_Estimation/20365392">Using the EKF for 3D Morphable Model Parameter Estimation</a>, both with Andrew Paplinski and Jamie Sherrah. My thesis is <a href="https://bridges.monash.edu/articles/thesis/Morphable_human_face_modelling/14965509">Morphable human face modelling</a> (Monash, 2007).</p>
-    <p>The detectors and the face model are modern. Google’s <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker">MediaPipe</a> finds the landmarks and the expression, where the papers used active appearance models, and sorts skin from hair and glasses. The face model is <a href="https://github.com/USC-ICT/ICT-FaceKit">ICT-FaceKit</a> from the University of Southern California, which is free to use under the MIT licence. The weights, the fading, the small corrections, the lighting, and the handling of expressions and of how close you sit to the camera are all additions.</p>
-    <p>Newer methods can do more, with a lot more computing. <a href="https://arxiv.org/abs/2608.09238">RealDenseFace</a> (2026) replaces landmarks with a network that gives a position and an uncertainty for every pixel, and then weights points by it in much the same way. It runs in real time on a desktop graphics card. <a href="https://arxiv.org/abs/2603.23345">FHAvatar</a> (2026) builds hair strand by strand from a few photos. I kept to what a phone can run in a web page.</p>
+    <p>The detectors and the face model are modern. Google’s <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker">MediaPipe</a> finds the landmarks and the expression, where the papers used active appearance models, and sorts skin from hair and glasses. The face model is <a href="https://github.com/USC-ICT/ICT-FaceKit">ICT-FaceKit</a> from the University of Southern California, which is free to use under the MIT licence. The weights, the fading, the small corrections, the hair, the lighting, and the handling of expressions and of how close you sit to the camera are all additions.</p>
+    <p>Newer methods can do more, with a lot more computing. <a href="https://arxiv.org/abs/2608.09238">RealDenseFace</a> (2026) replaces landmarks with a network that gives a position and an uncertainty for every pixel, and then weights points by it in much the same way. It runs in real time on a desktop graphics card. <a href="https://arxiv.org/abs/2603.23345">FHAvatar</a> (2026) builds hair strand by strand from a few photos. The strands here are much simpler. I kept to what a phone can run in a web page.</p>
   </section>
 </main>
 <footer><div class="wrap"><span>© 2027 Nathan Faggian · faggian.dev · All views here are my own, and the code represents my own ideas.</span><a href="licences.txt">Licences</a></div></footer>

@@ -1,9 +1,10 @@
 import { gunzip, parseModel } from './model.js';
 import { Fitter, angles } from './fit.js';
-import { Person, euler, shapeError } from './synth.js';
-import { View, graphics } from './view.js';
+import { Person, euler, gaps, shapeError } from './synth.js';
+import { View, graphics, COLOURS, MOST } from './view.js';
 import { FlatView } from './flat.js';
 import { Field } from './field.js';
+import { Hair, STRANDS } from './hair.js';
 import { Light } from './light.js';
 import { Segmenter, create } from './segment.js';
 import { bytes, forget, onProgress } from './load.js';
@@ -18,7 +19,7 @@ let model, fitter, view, field, light, landmarker, segmenter, detector, ready;
 let mode = 'idle', person = null, truth, meanError, error, W = 640, H = 480, f = 560;
 let weights, shown, goal, lastVideo = -1, lastTime = 0, clock = 0, lost = 0, run = 0;
 let drag = null, spin = 0;
-let glasses = 0, glassesShown = 0, lastYaw = 0, lastPitch = 0, painted = -9, pause = 90, settle = 0, paint = null, outward, parts;
+let glasses = 0, glassesShown = 0, lastYaw = 0, lastPitch = 0, painted = -9, pause = 90, settle = 0, paint = null, outward, parts, hair, hairShown = 0;
 const verts = {}, still = document.createElement('canvas'); still.width = still.height = 0;
 
 /* ---------- loading ---------- */
@@ -40,7 +41,7 @@ async function openView(simple) {
 async function recover() {
   const was = mode; if (recover.busy) return; recover.busy = true; paint = null; parts.held = true;
   try { await openView(recover.again); recover.again = true; } finally { recover.busy = parts.held = false; }   // a second loss in one visit means it won't last
-  view.setShape(was === 'idle' || was === 'loading' ? model.neutral : verts.out); if (truth) view.setTruth(truth); view.spreadTo(verts.err, 1, 'err'); light.reset(); glasses = glassesShown = 0; still.width = 0; settle = 40; frame.mode = null;
+  view.setShape(was === 'idle' || was === 'loading' ? model.neutral : verts.out); if (truth) view.setTruth(truth); view.spreadTo(verts.err, 1, 'err'); light.reset(); hair.reset(); hairShown = 0; heat(); glasses = glassesShown = 0; still.width = 0; settle = 40; frame.mode = null;
   if (person) { still.width = W; still.height = H; view.useVideo(still); view.useMask(null); }
   setStyle(document.querySelector('[name=style]:checked').value);
 }
@@ -50,13 +51,14 @@ function loadModel() {
     const [buf, marks, ao] = await Promise.all([bytes('model.bin.gz'), bytes('landmarks.json').then((b) => JSON.parse(text(b))), bytes('ao.bin')]);
     // Some servers unpack .gz files on the way, so look at the first bytes before unpacking.
     model = parseModel(buf[0] === 0x1f && buf[1] === 0x8b ? await gunzip(buf) : buf.buffer); forget('model.bin.gz');
-    fitter = new Fitter(model, marks, { eta: ETA }); field = new Field(model, fitter); light = new Light(model, field.eyes); parts = [model, ao, field.eyes]; await openView();
+    fitter = new Fitter(model, marks, { eta: ETA }); field = new Field(model, fitter); light = new Light(model, field.eyes); hair = new Hair(model); parts = [model, ao, field.eyes]; await openView();
     weights = new Float32Array(model.nex); shown = new Float64Array(model.nid); goal = new Float64Array(model.nid);
     for (const k of ['out', 'true', 'local', 'localGoal']) verts[k] = new Float32Array(model.nv * 3);
-    verts.err = new Float32Array(model.nv); verts.errGoal = new Float32Array(model.nv); verts.shift = new Float32Array(model.nv * 2);
+    for (const k of ['err', 'apart', 'off']) verts[k] = new Float32Array(model.nv); verts.normal = new Float32Array(model.nv * 3); verts.errGoal = new Float32Array(model.nv); verts.shift = new Float32Array(model.nv * 2);
     // Which way the skin faces at each landmark, for judging which ones a view can really see.
     model.setIdentity(shown); view.setShape(model.neutral); outward = new Float64Array(fitter.n * 3);
     const first = new Int32Array(model.nv).fill(-1); model.rv.forEach((v, i) => { if (first[v] < 0) first[v] = i; });
+    for (let v = 0; v < model.nv; v++) for (let a = 0; a < 3; a++) verts.normal[v * 3 + a] = view.nor[Math.max(0, first[v]) * 3 + a];
     marks.forEach((m, i) => { for (let a = 0; a < 3; a++) outward[i * 3 + a] = view.nor[first[m[1][0]] * 3 + a]; });
     setStyle(document.querySelector('[name=style]:checked').value);
   })().catch((e) => { ready = null; throw e; });
@@ -78,11 +80,13 @@ const preload = () => ['model.bin.gz', 'lib/vision_wasm_internal.wasm', 'lib/fac
 /* ---------- starting and stopping ---------- */
 function reset() {
   fitter.reset(); fitter.eta = (+$('eta').value) ** 2; goal.fill(0); shown.fill(0); weights.fill(0); model.setIdentity(shown);
-  verts.local.fill(0); verts.localGoal.fill(0); field.error(verts.errGoal); verts.err.set(verts.errGoal); view.spreadTo(verts.err, 1, 'err'); view.setShape(model.neutral); view.clear(); light.reset(); glasses = glassesShown = 0; view.setGlasses(0); painted = -9; settle = 0; paint = null; view.offset = [0, 0]; spin = 0; error = meanError = undefined; lost = 0; lastVideo = -1;
+  verts.local.fill(0); verts.localGoal.fill(0); field.error(verts.errGoal); verts.err.set(verts.errGoal); view.spreadTo(verts.err, 1, 'err'); view.setShape(model.neutral); view.clear(); light.reset(); hair.reset(); hairShown = 0; glasses = glassesShown = 0; view.setGlasses(0); painted = -9; settle = 0; paint = null; view.offset = [0, 0]; spin = 0; error = meanError = undefined; lost = 0; lastVideo = -1; verts.apart.fill(0); verts.localGoal.fill(0); view.setHeat(verts.apart, verts.errGoal);
 }
 function setMode(m) {
-  mode = m; stage.dataset.mode = m; stage.toggleAttribute('data-sim', !!person && m !== 'idle');
+  const began = mode === 'idle' && m !== 'idle'; mode = m; stage.dataset.mode = m; stage.toggleAttribute('data-sim', !!person && m !== 'idle');
+  $('error-label').textContent = person ? 'Actual error' : 'Expected error';
   $('freeze').textContent = m === 'frozen' ? 'Start again' : 'Keep this face';
+  if (began && innerWidth <= 700) requestAnimationFrame(() => stage.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }));   // on a phone the demo fills the screen
   $('left-label').textContent = m === 'made-up' ? 'The true face' : 'Your camera';
 }
 const say = (t) => { if ($('hint').textContent !== t) $('hint').textContent = t; };
@@ -150,7 +154,13 @@ function learn() {
     return true;
   }
 }
-function settled() { field.carry(fitter.d, 3, verts.localGoal); field.error(verts.errGoal); }
+function settled() { field.carry(fitter.d, 3, verts.localGoal); field.error(verts.errGoal); heat(); }
+/** The heat maps: how far the face is from the average one, outwards or inwards, and how far off it is or may be. */
+function heat() {
+  model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => x + verts.localGoal[i]), { mean } = model, n = verts.normal; model.setIdentity(shown);
+  for (let i = 0, j = 0; i < model.nv; i++, j += 3) verts.apart[i] = (v[j] - mean[j]) * n[j] + (v[j + 1] - mean[j + 1]) * n[j + 1] + (v[j + 2] - mean[j + 2]) * n[j + 2];
+  view.setHeat(verts.apart, person && truth ? gaps(v, truth, verts.off) : verts.errGoal);
+}
 
 /** How much to believe each landmark in this view: less if it faces away, or glasses, hair or a beard cover it. */
 function trust(pose, p) {
@@ -193,7 +203,7 @@ function cameraFrame(now) {
   const dt = Math.min(0.2, (now - lastTime) / 1000 || 0.03), pose = fitter.track(p, f, weights, dt); lastTime = now;
   const [yaw, pitch] = angles(pose.R), speed = Math.hypot(yaw - lastYaw, pitch - lastPitch) / dt; lastYaw = yaw; lastPitch = pitch;
   // Painting needs a steady head and a picture sorted into parts, so do it a few times a second.
-  if (now - painted > pause && fitter.rms < 6 && speed < 60) { const t0 = performance.now(); painted = now; paint = { p, pose, speed }; if (segmenter) { try { view.useMask(segmenter.run(still, pose), segmenter.crop); } catch (e) { restart(e); return; } } else view.useMask(null); pause += 0.2 * (Math.min(300, Math.max(90, 4 * (performance.now() - t0))) - pause); trust(pose, p); learn(); }
+  if (now - painted > pause && fitter.rms < 6 && speed < 60) { const t0 = performance.now(); painted = now; paint = { p, pose, speed }; if (segmenter) { try { view.useMask(segmenter.run(still, pose), segmenter.crop); } catch (e) { restart(e); return; } } else view.useMask(null); pause += 0.2 * (Math.min(600, Math.max(90, 4 * (performance.now() - t0))) - pause); trust(pose, p); learn(); }
   const v = fitter.views, most = Math.max(...v.map((a) => a[0])), least = Math.min(...v.map((a) => a[0]));
   say(pose.s * 150 < Math.min(W, H) * 0.17 ? 'Come a little closer' : busy() ? 'Relax your face for a moment' : most < 25 ? 'Slowly turn your head to your left' : least > -25 ? 'Now slowly to your right' : v.length < 18 ? 'Now tip your chin up and down' : Math.abs(yaw) > 20 ? 'Nice. Keep going, or look back at the camera' : 'That’s a good set of views. Keep this face when you’re happy');
   drawSeen(p);
@@ -222,7 +232,9 @@ function painting() {
     return Math.max(0, 1 - 3 * Math.max(0, score(`eyeBlink_${e}`) - 0.12)) * Math.max(0, Math.min(1, (0.5 - dark / skin) / 0.15));
   }, open = weights[model.expressions.indexOf('jawOpen')] + weights[model.expressions.indexOf('mouthSmile_L')] * 0.7;
   const few = fitter.views.length < 4;
-  view.bake(pose, [W, H], f, { rate: (few ? 0.35 : 1) * Math.exp(-((speed / 30) ** 2)), hold: few ? 0.25 : 1, light: light.rows, skin: light.skin, lids: [blink('L'), blink('R')], lips: Math.max(0.03, 1 - 3 * open), glasses: glasses > 0.35 });
+  // Hair, once the head is placed well enough to measure from.
+  const hairy = segmenter && person === null; if (hairy) { hair.look(still, pose, f, segmenter, verts.out, light); if (hair.ready) { view.setHair(hair, STRANDS / 4); } }
+  view.bake(pose, [W, H], f, { rate: (few ? 0.35 : 1) * Math.exp(-((speed / 30) ** 2)), hold: few ? 0.25 : 1, light: light.rows, skin: light.skin, lids: [blink('L'), blink('R')], lips: Math.max(0.03, 1 - 3 * open), glasses: glasses > 0.35, hair: hairy && hair.ready && Math.exp(-((speed / 25) ** 2)) });
 }
 
 function measure() { model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => x + verts.localGoal[i]); error = shapeError(v, truth); model.setIdentity(shown); }
@@ -270,6 +282,7 @@ function frame(now) {
   frame.mode = mode;
   if (paint && light) painting();
   glassesShown += Math.min(1, dt * 3) * ((glasses > 0.35 ? 1 : 0) - glassesShown); view.setGlasses(glassesShown);
+  hairShown += Math.min(1, dt * 3) * ((hair.amount > 0.05 ? 1 : 0) - hairShown); view.showHair(hairShown);
   if (sim) drawSeen(...sim);
   if (spin && !drag) { clock += dt; view.offset[0] += (0.6 * Math.sin(clock * 0.7) - view.offset[0]) * Math.min(1, dt * 3); }   // sway, and stay where the face was seen
   view.draw(mode === 'frozen' || !fitter.pose ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : fitter.pose.R);
@@ -310,5 +323,7 @@ $('theme').addEventListener('click', () => {
   setStyle(document.querySelector('[name=style]:checked').value);
 });
 addEventListener('pagehide', stopCamera);
+const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join()})`; ['apart', 'error'].forEach((k, i) => { $(`${k}-scale`).style.background = `linear-gradient(90deg,${COLOURS[i].map(rgb).join()})`; });
+$('apart-low').textContent = `−${MOST[0]}`; $('apart-high').textContent = `+${MOST[0]} mm`; $('error-high').textContent = `${MOST[1]}+ mm`;
 requestAnimationFrame(frame);
-window.demo = { source, get fitter() { return fitter; }, get view() { return view; }, get light() { return light; }, get glasses() { return glasses; }, get segmenter() { return segmenter; }, get error() { return error; }, get meanError() { return meanError; }, get mode() { return mode; }, get detector() { return detector; } };
+window.demo = { source, get fitter() { return fitter; }, get view() { return view; }, get light() { return light; }, get hair() { return hair; }, get glasses() { return glasses; }, get segmenter() { return segmenter; }, get error() { return error; }, get meanError() { return meanError; }, get mode() { return mode; }, get detector() { return detector; } };
