@@ -130,7 +130,7 @@ const polish = {
     }) : null;
     if (!on()) return; polish.tell = null; polish.close(); polish.guessed = !!guess; polish.bar(0.3, 'Finding the edges of your face'); fine.worker?.postMessage({ type: 'finish', run: fine.run, guess, from: polish.first.x });
   },
-  doing({ doing, left, last }) { const n = last - left + 1; polish.bar(0.3 + 0.7 * (n - 1) / last, `Round ${n} of ${last}: ${doing === 'skin' ? 'following your skin' : 'lining up the edges, and solving'}`); },
+  doing({ doing, left, last }) { const n = last - left + 1; polish.bar(0.3 + 0.7 * (n - 1) / last, `Round ${n} of ${last}: ${doing === 'skin' ? 'following your skin' : 'matching edges and light, and solving'}`); },
   /** One more round is done. The first message comes before any, with the edges for stage one's face. */
   step(d) {
     const n = d.last - d.left, { rounds } = polish; if (!rounds.length) { const s = polish.first; polish.pick = polish.best(d); rounds.push({ ...s, edges: d.edges, gap: d.gap }); polish.see2(0); return; }

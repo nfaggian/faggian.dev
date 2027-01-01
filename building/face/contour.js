@@ -5,6 +5,7 @@ const SOFT = 1;         // mm. Further off than this counts for less
 const GAP = 1.5;        // mm between points
 const BEHIND = 4, DROP = 8;   // mm: how far in front something must be to hide a point, and how far back the surface behind must be to make an edge
 const REACH = 6, NEAR = 3;    // mm: how far to look for the edge, and how close to the edge of the skin it must be
+const CLEAR = 1.5;      // mm: an edge inside the face, such as the side of the nose, must be at least this far from where the face ends
 const LEAST = 2;        // grey levels across an edge
 
 export class Contours {
@@ -15,7 +16,8 @@ export class Contours {
   }
   /** The whole face as it now stands, with one view's expression. */
   mesh(x, w) {
-    const { M, fit, verts } = this, { nv, nid, ex, exScale } = M; M.setIdentity(x); verts.set(M.neutral); const d = fit.bumps.spread(x.subarray(nid, fit.habits.K), M.mean, this.tmp ||= new Float32Array(nv * 3)); for (let i = 0; i < nv * 3; i++) verts[i] += d[i];
+    const { M, fit, verts } = this, { nv, nid, ex, exScale } = M, { K } = fit.habits; let same = !!this.face; for (let i = 0; same && i < K; i++) same = this.face[i] === x[i];
+    if (!same) { this.face = Float64Array.from(x.subarray(0, K)); M.setIdentity(x); const d = fit.bumps.spread(x.subarray(nid, K), M.mean, new Float32Array(nv * 3)); this.still = Float32Array.from(M.neutral, (c, i) => c + d[i]); } verts.set(this.still);   // the same for every view
     for (let k = 0; k < M.nex; k++) { const s = w[k] * exScale[k], o = k * nv * 3; if (Math.abs(s) > 1e-4) for (let i = 0; i < nv * 3; i++) verts[i] += s * ex[o + i]; } return verts;
   }
   normals(P) { const { T, nor: N } = this; N.fill(0); for (let q = 0; q < T.length; q += 3) { const A = T[q] * 3, B = T[q + 1] * 3, C = T[q + 2] * 3, e0 = P[B] - P[A], e1 = P[B + 1] - P[A + 1], e2 = P[B + 2] - P[A + 2], d0 = P[C] - P[A], d1 = P[C + 1] - P[A + 1], d2 = P[C + 2] - P[A + 2], x = e1 * d2 - e2 * d1, y = e2 * d0 - e0 * d2, z = e0 * d1 - e1 * d0; for (const k of [A, B, C]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; } } for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; } return N; }
@@ -42,12 +44,12 @@ export class Contours {
     return out;
   }
   rowsOf(v) { let r = this.cache.get(v); if (!r) this.cache.set(v, r = this.fit.rows(v)); return r; }
-  /** Add one view's contour points to the equations A d = g. at: where this view's pose sits in them. */
   /** For drawing: each contour point of the face as it stands, and where the picture's edge is, as x, y, x, y in pixels from the picture's centre. The second pair is NaN where no edge was found. gap: the middle distance between them in mm. */
   show(view) {
     const { R, t, f } = view, P = this.mesh(this.fit.x, view.w), out = [], far = []; for (const p of this.find(P, this.normals(P), R, t, f, view.box)) { let hit = view.probe(p); if (hit !== null && Math.abs(hit / f * p.dz) > REACH) hit = null; if (hit !== null) far.push(Math.abs(hit / f * p.dz)); out.push(p.x, p.y, hit === null ? NaN : p.x + p.nx * hit, hit === null ? NaN : p.y + p.ny * hit); }
     return { points: Float32Array.from(out), gaps: far };
   }
+  /** Add one view's contour points to the equations A d = g. at: where this view's pose sits in them. */
   add(view, A, g, T, at) {
     const K = this.fit.habits.K, { R, t, f } = view, h = new Float64Array(K + 6), P = this.mesh(this.fit.x, view.w); let used = 0;
     for (const p of this.find(P, this.normals(P), R, t, f, view.box)) {
@@ -74,7 +76,10 @@ export function prober({ grey, w, h, x: gx, y: gy, k, kind, size }) {
     }
     for (let i = 0; i < N; i++) { const s = i - reach; let v = 0; for (let a = -2; a < 3; a++) v += at(x + dx * s - dy * a, y + dy * s + dx * a); I[i] = v / 5; }
     for (let i = 0; i < N; i++) { let v = 0, w = 0; for (let j = -3; j <= 3; j++) { const q = Math.exp(-j * j / 3); v += q * I[Math.min(N - 1, Math.max(0, i + j))]; w += q; } J[i] = v / w; }
-    const G = (i) => Math.abs(J[Math.min(N - 1, i + 1)] - J[Math.max(0, i - 1)]) / 2, lo = Math.max(1, Math.round((c === null ? -reach : c - near) + reach)), hi = Math.min(N - 2, Math.round((c === null ? reach : c + near) + reach)), plain = c === null ? null : c / k;
+    const G = (i) => Math.abs(J[Math.min(N - 1, i + 1)] - J[Math.max(0, i - 1)]) / 2; let lo = Math.max(1, Math.round((c === null ? -reach : c - near) + reach)), hi = Math.min(N - 2, Math.round((c === null ? reach : c + near) + reach)), plain = c === null ? null : c / k;
+    if (c === null) { // stay inside the face, because where it ends is a stronger edge than the one wanted
+      const ends = (d) => { let i = reach; while (i > 0 && i < N - 1 && what(x + dx * (i - reach), y + dy * (i - reach)) === 3) i += d; return i > 0 && i < N - 1 ? i - d * Math.round(CLEAR * mm) : i; }; lo = Math.max(lo, ends(-1)); hi = Math.min(hi, ends(1)); if (lo > reach || hi < reach) return null;
+    }
     let bi = -1, bg = 0, second = 0; for (let i = lo; i <= hi; i++) if (G(i) > bg) { bg = G(i); bi = i; } if (bi < 0 || bg < LEAST) return plain; for (let i = lo; i <= hi; i++) if (Math.abs(i - bi) > 5) second = Math.max(second, G(i));
     return second > 0.6 * bg ? plain : (bi - reach) / k;
   };
