@@ -12,9 +12,19 @@
 // solved, points are corrected for perspective, and the part of each residual that a small
 // change of pose could explain is projected out.
 //
+// Each view also has its own weight per point (0 to 1), a soft version of the paper's V_i, which
+// picks the points a view uses. Points behind glasses, hair or a beard, or round the far side
+// of the head, count for less in that view.
+//
+// On top of the 50 numbers, each landmark has a small offset of its own, solved from the same kind
+// of running total, for what the model can't express. The prior keeps it near zero until several
+// views agree. spread() gives the expected error that is left at any point of the face.
+//
 // Image points are in pixels from the image centre, x right and y up.
 
 const SENSOR = 1.5; // mm, detector noise on top of each landmark's own spread
+const LOOSE = 1;    // mm, how far a landmark may sit from the model's surface before seeing any evidence
+const COARSE = 4;  // mm, how far to trust one view's measurement of that offset
 
 export function solve(A, b, n, cols = 1) {       // Cholesky, A symmetric positive definite
   const L = new Float64Array(n * n), x = Float64Array.from(b);
@@ -72,7 +82,8 @@ export class Fitter {
     });
     this.sd = landmarks.map((l) => Math.hypot(l[3], SENSOR));
     this.w = this.sd.map((s) => 1 / (s * s));
-    const m = this.w.reduce((a, b) => a + b) / n; this.w = this.w.map((v) => v / m);
+    const m = this.w.reduce((a, b) => a + b) / 120; this.w = this.w.map((v) => v / m);   // as if there were 120 points, so eta keeps its meaning
+    this.v = new Float64Array(n).fill(1); this.local = true;
     this.base = new Float64Array(n * 3); this.X = new Float64Array(n * 3);
     this.reset();
   }
@@ -80,17 +91,17 @@ export class Fitter {
   reset() {
     const K = this.K;
     this.A = new Float64Array(K * K); this.B = new Float64Array(K);
-    this.alpha = new Float64Array(K); this.views = []; this.pose = null; this.rms = 0;
+    this.alpha = new Float64Array(K); this.d = new Float64Array(this.n * 3); this.I = new Float64Array(this.n * 9); this.b = new Float64Array(this.n * 3); this.v.fill(1); this.views = []; this.pose = null; this.rms = 0;
   }
 
   /** Landmark positions for the current identity plus expression weights w. */
   shape(w) {
-    const { n, K, X0, S, E, base, X, alpha, model: { nex } } = this;
+    const { n, K, X0, S, E, base, X, alpha, d, model: { nex } } = this;
     for (let i = 0; i < n * 3; i++) {
       let b = X0[i], s = 0;
       for (let k = 0; k < nex; k++) if (w[k] > 0.01) b += w[k] * E[i * nex + k];
       for (let k = 0; k < K; k++) s += alpha[k] * S[i * K + k];
-      base[i] = b; X[i] = b + s;
+      base[i] = b; X[i] = b + s + d[i];
     }
   }
 
@@ -105,12 +116,13 @@ export class Fitter {
   }
 
   linearPose(q) {
-    const { n, X, w } = this, M = new Float64Array(16), b = new Float64Array(8);
+    const { n, X, v } = this, M = new Float64Array(16), b = new Float64Array(8);
     for (let i = 0; i < n; i++) {
+      const g = this.w[i] * v[i];
       const r = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2], 1];
       for (let a = 0; a < 4; a++) {
-        for (let c = 0; c < 4; c++) M[a * 4 + c] += w[i] * r[a] * r[c];
-        b[a * 2] += w[i] * r[a] * q[i * 2]; b[a * 2 + 1] += w[i] * r[a] * q[i * 2 + 1];
+        for (let c = 0; c < 4; c++) M[a * 4 + c] += g * r[a] * r[c];
+        b[a * 2] += g * r[a] * q[i * 2]; b[a * 2 + 1] += g * r[a] * q[i * 2 + 1];
       }
     }
     const x = solve(M, b, 4, 2), r1 = [x[0], x[2], x[4]], r2 = [x[1], x[3], x[5]];
@@ -138,7 +150,7 @@ export class Fitter {
     const eye = new Float64Array(36); for (let a = 0; a < 6; a++) eye[a * 7] = 1;
     const I = solve(P, eye, 6, 6), g = new Float64Array(6);
     for (let i = 0; i < n; i++) {
-      const uv = this.jacobian(i, J), r = 1 / (s * sd[i]) ** 2;
+      const uv = this.jacobian(i, J), r = this.v[i] * 120 / n / (s * sd[i]) ** 2;
       for (let k = 0; k < 2; k++) {
         const e = q[i * 2 + k] - (s * uv[k] + t[k]), h = J.subarray(k * 6, k * 6 + 6);
         const H = [h[0] * s, h[1] * s, h[2] * s, h[3] * s, h[4], h[5]];
@@ -151,9 +163,9 @@ export class Fitter {
   }
 
   error(q) {                                     // weighted rms distance in mm
-    const { n, w, pose: { s, t } } = this, J = new Float64Array(12); let e = 0;
-    for (let i = 0; i < n; i++) { const uv = this.jacobian(i, J); e += w[i] * (((q[i * 2] - t[0]) / s - uv[0]) ** 2 + ((q[i * 2 + 1] - t[1]) / s - uv[1]) ** 2); }
-    return Math.sqrt(e / n);
+    const { n, w, pose: { s, t } } = this, J = new Float64Array(12); let e = 0, sum = 1e-9;
+    for (let i = 0; i < n; i++) { const uv = this.jacobian(i, J); const g = w[i] * this.v[i]; sum += g; e += g * (((q[i * 2] - t[0]) / s - uv[0]) ** 2 + ((q[i * 2 + 1] - t[1]) / s - uv[1]) ** 2); }
+    return Math.sqrt(e / sum);
   }
 
   /** Track the pose in one frame. p: points, f: focal length in pixels, w: expression weights. */
@@ -175,7 +187,7 @@ export class Fitter {
 
   /** Shape-Update: fold the current frame into A and B, then solve for the identity. */
   addView() {
-    const { n, K, S, w, base, q, pose: { R, s, t } } = this, W = K + 1, J = new Float64Array(12);
+    const { n, K, S, v: seen, base, q, pose: { R, s, t } } = this, w = this.w.map((a, i) => a * seen[i]), W = K + 1, J = new Float64Array(12);
     const D = new Float64Array(n * 2 * W), H = new Float64Array(n * 2 * 6), G = new Float64Array(36), g = new Float64Array(6 * W);
     for (let i = 0; i < n; i++) {
       this.jacobian(i, J); H.set(J, i * 12);
@@ -183,6 +195,10 @@ export class Fitter {
         const r0 = R[c * 3], r1 = R[c * 3 + 1], r2 = R[c * 3 + 2], o = (i * 2 + c) * W, a = i * 3 * K;
         for (let k = 0; k < K; k++) D[o + k] = r0 * S[a + k] + r1 * S[a + K + k] + r2 * S[a + 2 * K + k];
         D[o + K] = (q[i * 2 + c] - t[c]) / s - (r0 * base[i * 3] + r1 * base[i * 3 + 1] + r2 * base[i * 3 + 2]);
+        if (this.local) { // the same view, as evidence about this landmark alone
+          const g = seen[i] / COARSE ** 2, l = [r0, r1, r2];
+          for (let a = 0; a < 3; a++) { this.b[i * 3 + a] += g * l[a] * D[o + K]; for (let b = 0; b < 3; b++) this.I[i * 9 + a * 3 + b] += g * l[a] * l[b]; }
+        }
         for (let u = 0; u < 6; u++) {
           const h = w[i] * J[c * 6 + u]; if (!h) continue;
           for (let v = 0; v < 6; v++) G[u * 6 + v] += h * J[c * 6 + v];
@@ -209,7 +225,38 @@ export class Fitter {
     const { K } = this;
     const M = Float64Array.from(this.A), N = this.views.length;
     for (let a = 0; a < K; a++) { for (let b = 0; b < a; b++) M[b * K + a] = M[a * K + b]; M[a * K + a] += N * this.eta; }
-    this.alpha = solve(M, this.B, K);
+    this.alpha = solve(M, this.B, K); this.M = M;
+    if (this.local) this.offsets();
     return this.alpha;
+  }
+
+  /** What each landmark still disagrees about once the model has done its best. */
+  offsets() {
+    const { n, K, S, alpha, I, b, d } = this;
+    for (let i = 0; i < n; i++) {
+      const o = i * 9, x = [0, 0, 0], A = I.slice(o, o + 9), y = b.slice(i * 3, i * 3 + 3);
+      for (let a = 0; a < 3; a++) for (let k = 0; k < K; k++) x[a] += S[(i * 3 + a) * K + k] * alpha[k];
+      for (let a = 0; a < 3; a++) { for (let c = 0; c < 3; c++) y[a] -= A[a * 3 + c] * x[c]; A[a * 4] += 1 / LOOSE ** 2; }
+      d.set(solve(A, y, 3), i * 3);
+    }
+  }
+
+  /**
+   * Expected distance in mm between the fit and the real face at some points, before seeing anything
+   * and now. rows: how each coordinate of each point moves with alpha, like S.
+   * The fit is the peak of a Gaussian whose covariance is n * eta * (A + n * eta * I)^-1.
+   */
+  spread(rows) {
+    const { K } = this, N = this.views.length, m = rows.length / K / 3, now = new Float32Array(m);
+    let P; if (N) { const eye = new Float64Array(K * K); for (let a = 0; a < K; a++) eye[a * K + a] = N * this.eta; P = solve(this.M, eye, K, K); }
+    for (let i = 0; i < m; i++) {
+      let e = 0;
+      for (let a = 0; a < 3; a++) {
+        const o = (i * 3 + a) * K;
+        for (let k = 0; k < K; k++) { let s = 0; if (P) for (let l = 0; l < K; l++) s += P[k * K + l] * rows[o + l]; else s = rows[o + k]; e += s * rows[o + k]; }
+      }
+      now[i] = Math.sqrt(e);
+    }
+    return now;
   }
 }

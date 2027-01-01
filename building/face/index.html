@@ -25,7 +25,7 @@
 <main class="wrap">
   <header>
     <h1>Your face in 3D</h1>
-    <p class="lead">Turn your head in front of a webcam and a 3D model of your face takes shape. The method comes from my PhD at Monash, where I worked on recovering faces from video. It now runs in a web page.</p>
+    <p class="lead">Turn your head in front of a webcam and a 3D model of your face takes shape, starting with the parts it’s sure of. The method comes from my PhD at Monash, where I worked on recovering faces from video. It now runs in a web page.</p>
   </header>
 
   <section id="stage" data-mode="idle" aria-label="3D face demo">
@@ -64,22 +64,39 @@
     <div class="maths" role="img" aria-label="Alpha equals the inverse of, the sum over views of Q transpose Q plus n eta times the identity, times the sum over views of Q transpose y">α = ( Σ Q<sub>i</sub><sup>T</sup>Q<sub>i</sub> + nηI )<sup>−1</sup> Σ Q<sub>i</sub><sup>T</sup>y<sub>i</sub></div>
     <p class="small">α is the face, Q<sub>i</sub> is how the model’s points move in view i, y<sub>i</sub> is where your points are, n is the number of views and η is the slider above.</p>
 
+    <h2>Glasses, beards and the far side of your head</h2>
+    <p>The paper has a property that turns out to matter a lot here. Because each view only adds to a total, a view can leave points out, and nothing has to be guessed in their place. In the paper that’s a yes or no for each point. Here it’s a weight between 0 and 1, worked out again for every view.</p>
+    <p>A second detector sorts the picture into skin, hair and things you’re wearing. Points covered by a frame or a fringe count for less. So do points that face away from the camera, and points on the jaw if it looks like there’s a beard, because a beard hides where your chin really is.</p>
+    <div class="maths" role="img" aria-label="The same totals, with a weight matrix W for each view: the sum of Q transpose W Q, and the sum of Q transpose W y">Σ Q<sub>i</sub><sup>T</sup>W<sub>i</sub>Q<sub>i</sub> &nbsp;and&nbsp; Σ Q<sub>i</sub><sup>T</sup>W<sub>i</sub>y<sub>i</sub></div>
+    <p class="small">These replace the two totals above. W<sub>i</sub> holds the weights for view i.</p>
+    <p>The glasses themselves are kept off the skin and drawn on a curved sheet in front of the eyes, which is roughly where a pair sits.</p>
+
+    <h2>Showing only what it knows</h2>
+    <p>The same total also says how sure the fit is. Before the first view, any face is possible. Each view narrows that down, and what’s left over is an expected error in millimetres for each part of the head. The page fades out the parts where that’s still large, and the parts the camera hasn’t had a decent look at. What’s left is a faint outline of the average head, and it fills in as you turn.</p>
+    <p>There’s also a layer of small corrections on top of the 50 numbers. Each landmark can move a little way off the model, but only once several views agree that it should. That’s where features the model can’t make come from.</p>
+
     <h2>How close does it get?</h2>
     <p>I can’t check your face without a scanner, but I can check made-up ones, because their true shape is known. These are averages over 40 random faces, with detector noise added.</p>
-    <div class="bars"><span>The average face</span><i class="ref" style="--v:1.000">2.6 mm</i><span>1 view</span><i style="--v:0.462">1.2 mm</i><span>5 views</span><i style="--v:0.423">1.1 mm</i><span>20 views</span><i style="--v:0.346">0.9 mm</i></div>
+    <div class="bars"><span>The average face</span><i class="ref" style="--v:1.000">2.6 mm</i><span>1 view</span><i style="--v:0.415">1.1 mm</i><span>5 views</span><i style="--v:0.390">1.0 mm</i><span>20 views</span><i style="--v:0.337">0.9 mm</i></div>
     <p class="small">Average distance from the true surface, after lining the two up. The made-up faces come from the same model that fits them, so a real face will be further off.</p>
+    <p>To see what the additions are worth, I made the faces harder. They have bumps the model can’t make, glasses that pull nearby points 3 mm towards the frame, or a beard that puts the jaw 8 mm out. This is the error after 20 views.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">Made-up face</th><th scope="col">Every point equal</th><th scope="col">With weights</th><th scope="col">Weights and corrections</th></tr></thead>
+      <tbody><tr><th scope="row">No glasses or beard</th><td>1.2 mm</td><td>1.2 mm</td><td>1.0 mm</td></tr><tr><th scope="row">Glasses</th><td>1.5 mm</td><td>1.3 mm</td><td>1.2 mm</td></tr><tr><th scope="row">Beard</th><td>1.7 mm</td><td>1.3 mm</td><td>1.2 mm</td></tr></tbody></table></div>
+    <p class="small">The first column is the method in the paper, plus the pose handling used here. In this test the fit is told which points are covered. With a real camera it has to work that out, and it won’t always get it right.</p>
 
     <h2>Where it falls short</h2>
     <ul>
       <li>It can’t tell a small face nearby from a large one far away, so size is a guess.</li>
       <li>It only knows the range of faces it was built from. Anything outside that gets pulled towards the average.</li>
-      <li>Hair, glasses and beards aren’t in the model. They end up painted onto the skin.</li>
+      <li>Hair and beards have no shape of their own. They’re painted on the surface, so a short beard looks right and a long one stops at the chin.</li>
+      <li>Very thin or clear frames can be missed, and then they end up on the skin. Strong reflections in the lenses can too.</li>
       <li>The landmark detector makes the same small mistakes in every frame, and more views don’t fix those.</li>
     </ul>
 
     <h2>What’s old and what’s new</h2>
     <p>The way views are combined comes from <a href="https://research.monash.edu/en/publications/3d-morphable-model-fitting-from-multiple-views/">3D morphable model fitting from multiple views</a>, and the head tracking follows <a href="https://bridges.monash.edu/articles/report/Using_the_EKF_for_3D_Morphable_Model_Parameter_Estimation/20365392">Using the EKF for 3D Morphable Model Parameter Estimation</a>, both with Andrew Paplinski and Jamie Sherrah. My thesis is <a href="https://bridges.monash.edu/articles/thesis/Morphable_human_face_modelling/14965509">Morphable human face modelling</a> (Monash, 2007).</p>
-    <p>Two parts are modern. Google’s <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker">MediaPipe</a> finds the landmarks and the expression, where the papers used active appearance models. The face model is <a href="https://github.com/USC-ICT/ICT-FaceKit">ICT-FaceKit</a> from the University of Southern California, which is free to use under the MIT licence. I also added handling for expressions and for how close you sit to the camera.</p>
+    <p>The detectors and the face model are modern. Google’s <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker">MediaPipe</a> finds the landmarks and the expression, where the papers used active appearance models, and sorts skin from hair and glasses. The face model is <a href="https://github.com/USC-ICT/ICT-FaceKit">ICT-FaceKit</a> from the University of Southern California, which is free to use under the MIT licence. The weights, the fading, the small corrections, the lighting, and the handling of expressions and of how close you sit to the camera are all additions.</p>
+    <p>Newer methods can do more, with a lot more computing. <a href="https://arxiv.org/abs/2608.09238">RealDenseFace</a> (2026) replaces landmarks with a network that gives a position and an uncertainty for every pixel, and then weights points by it in much the same way. It runs in real time on a desktop graphics card. <a href="https://arxiv.org/abs/2603.23345">FHAvatar</a> (2026) builds hair strand by strand from a few photos. I kept to what a phone can run in a web page.</p>
   </section>
 </main>
 <footer><div class="wrap"><span>© 2027 Nathan Faggian · faggian.dev · All views here are my own, and the code represents my own ideas.</span><a href="licences.txt">Licences</a></div></footer>
