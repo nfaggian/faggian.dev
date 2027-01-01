@@ -2,8 +2,9 @@
 import { parseModel } from './model.js';
 import { Habits, Refiner, flatten, ROUNDS } from './refine.js';
 import { Contours, prober } from './contour.js';
+import { Look } from './look.js';
 
-let fit, edges, at, points, run = 0, busy = false;
+let fit, edges, look, at, points, run = 0, busy = false;
 const BOX = 256;
 /** Is a point of the picture bare skin? From the same frame's sorted picture, see segment.js. */
 const bare = ({ skin, crop: [x, y, w, h], W, H }) => (px, py) => { const u = Math.round((px / W + 0.5 - x) / w * BOX), v = Math.round((py / H + 0.5 - y) / h * BOX); return u >= 0 && v >= 0 && u < BOX && v < BOX && skin[v * BOX + u] > 128; };
@@ -20,6 +21,6 @@ onmessage = ({ data: d }) => {
   else if (!fit) return;
   else if (d.type === 'reset') { fit.reset(); fit.prior = d.prior; run = d.run; }
   else if (d.type === 'prior') { fit.prior = d.prior; if (fit.contours) { fit.turnsLeft = Math.max(fit.turnsLeft, 3); go(); } }
-  else if (d.type === 'view' && d.run === run) { const { grey, w, h, x, y, k, sigma } = d.skin, size = sigma / 2.6 / k; fit.add({ p: d.p, w: d.w, f: d.f, keep: d.keep, skin: { data: flatten(grey, w, h, sigma), w, h, x, y, k }, mask: d.mask && bare(d.mask), box: [x, x + w / k, y - h / k, y], probe: d.mask && prober({ grey, w, h, x, y, k, kind: kinds(d.mask), size }) }); fit.turnsLeft = 0; }
-  else if (d.type === 'finish' && d.run === run) { fit.finish(edges ||= new Contours(fit.model, fit), d.guess, d.from); send(); go(); }
+  else if (d.type === 'view' && d.run === run) { const { grey, w, h, x, y, k, sigma } = d.skin, size = sigma / 2.6 / k; fit.add({ p: d.p, w: d.w, f: d.f, keep: d.keep, skin: { data: flatten(grey, w, h, sigma), w, h, x, y, k }, mask: d.mask && bare(d.mask), box: [x, x + w / k, y - h / k, y], probe: d.mask && prober({ grey, w, h, x, y, k, kind: kinds(d.mask), size }) }); const view = fit.views[fit.views.length - 1]; if (d.mask) { const on = bare(d.mask), kind = kinds(d.mask), at = (X, Y) => [x + X / k, y - Y / k]; view.pic = { grey, n: w, h, k, cx: -x * k, cy: y * k, mask: (X, Y) => { const p = at(X, Y); return kind(...p) === 3 && on(...p); } }; } fit.turnsLeft = 0; }
+  else if (d.type === 'finish' && d.run === run) { edges ||= new Contours(fit.model, fit); fit.finish(edges, d.guess, d.from, look ||= new Look(fit.model, fit, edges)); send(); go(); }
 };

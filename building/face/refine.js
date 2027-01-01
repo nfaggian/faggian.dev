@@ -92,7 +92,7 @@ export class Refiner {
     this.weight = new Float32Array(PX); let s = 0; for (let y = 0, o = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++, o++) s += this.weight[o] = Math.exp(-((x - HALF) ** 2 + (y - HALF) ** 2) / (2 * (HALF * 0.6) ** 2)); for (let o = 0; o < PX; o++) this.weight[o] /= s;
     this.reset();
   }
-  reset() { this.prior = 1; this.guess = this.contours = null; this.x = new Float64Array(this.Q); this.views = []; this.turnsLeft = 0; this.A = null; this.followed = 0; }
+  reset() { this.prior = 1; this.guess = this.contours = this.look = null; this.x = new Float64Array(this.Q); this.views = []; this.turnsLeft = 0; this.A = null; this.followed = 0; }
 
   /**
    * Add a view. p: landmarks in pixels from the picture's centre, y up. w: expression weights. f: focal length.
@@ -225,12 +225,13 @@ export class Refiner {
         });
       }
     }
+    if (this.look) this.look.all(this, A, g, T);   // render and compare, see look.js
     if (!factor(A, T)) return false; back(A, T, g); this.A = A; this.T = T;
     for (let i = 0; i < Q; i++) this.x[i] += g[i]; for (let v = 0; v < nv; v++) this.move(views[v], g, Q + B * v);
     const r = views.map((v) => v.rms).sort((a, b) => a - b), most = 2.2 * r[r.length >> 1]; for (const v of views) v.on = views.length < 4 || v.rms < most; return true;
   }
   /** Start the joint fit, once all the views are in. from: the face stage one found. It looks at the contours too, and holds the face near a guess at it, if there is one. */
-  finish(contours, guess, from) { this.contours = contours; this.guess = guess; if (from) { this.x.fill(0); this.x.set(from); } for (const v of this.views) v.H = null; this.turnsLeft = ROUNDS; }
+  finish(contours, guess, from, look = null) { this.contours = contours; this.look = look; if (look) { look.th = null; for (const v of this.views) v.lk = null; } this.guess = guess; if (from) { this.x.fill(0); this.x.set(from); } for (const v of this.views) v.H = null; this.turnsLeft = ROUNDS; }
   /** What to multiply the face by, to put it back to the usual size. The pictures don't say how big a head is, and the fit drifts. */
   get scale() {
     const { F, base, np, x, habits: { K } } = this, n = np * 3, across = (x) => { const c = [0, 0, 0], p = new Float64Array(n); let s = 0; for (let i = 0; i < n; i++) { p[i] = base[i]; if (x) for (let k = 0; k < K; k++) p[i] += F[i * K + k] * x[k]; c[i % 3] += p[i] / np; } for (let i = 0; i < n; i++) s += (p[i] - c[i % 3]) ** 2; return Math.sqrt(s); };
