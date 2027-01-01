@@ -57,9 +57,9 @@ projects:
     image:
       src: /building/img/face-demo.webp
       width: 1600
-      height: 1000
-      alt: "The demo fitting a made-up face. On the left is the true head with green landmark dots on it. On the right is the larger grey head that the method has worked out from those dots, turned the same way."
-      caption: "A made-up face, so the true shape is known. Left: the true head and its landmarks. Right: the fit."
+      height: 863
+      alt: "The demo fitting a made-up face. On the left is the true head with green landmark dots on it. On the right is the larger head that the method has worked out, in skin colour. Its neck and the back of its head fade to a faint outline."
+      caption: "A made-up face, so the true shape is known. Left: the true head and its landmarks. Right: the fit, which fades out where it isn't sure."
     steps:
       - step: spec
         text: "The brief was short: a 3D face from a webcam, built on my PhD research. The method was already written down, equations included, in a paper from 2008."
