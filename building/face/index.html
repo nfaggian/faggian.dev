@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your face in 3D · Nathan Faggian</title>
+<title>Morphable Models · Nathan Faggian</title>
 <meta name="description" content="Turn your head in front of a webcam and watch a 3D model of your face take shape. It runs in your browser, using a method from Nathan Faggian's PhD research.">
 <meta name="author" content="Nathan Faggian">
 <link rel="canonical" href="https://faggian.dev/building/face/">
-<meta property="og:title" content="Your face in 3D · Nathan Faggian">
+<meta property="og:title" content="Morphable Models · Nathan Faggian">
 <meta property="og:description" content="Turn your head in front of a webcam and watch a 3D model of your face take shape, in your browser.">
 <meta property="og:type" content="website"><meta property="og:url" content="https://faggian.dev/building/face/"><meta property="og:site_name" content="faggian.dev">
 <meta property="og:image" content="https://faggian.dev/building/img/face-demo.webp"><meta name="twitter:card" content="summary_large_image">
@@ -24,7 +24,7 @@
 
 <main class="wrap">
   <header>
-    <h1>Your face in 3D</h1>
+    <h1>Morphable Models</h1>
     <p class="lead">Turn your head in front of a webcam and a 3D model of your face takes shape, starting with the parts it’s sure of. The method comes from my PhD at Monash, where I worked on recovering faces from video. It now runs in a web page.</p>
   </header>
 
@@ -107,7 +107,8 @@
     <p>A camera can’t really tell size, so matching the sizes first is a bit generous. Without that, the average face is 1.71 mm off and the fit is 0.83 mm off. The number of views and the quality of the picture matter as well:</p>
     <div class="scroll"><table><thead><tr><th scope="col">What the camera got</th><th scope="col">Size matched</th><th scope="col">Size not matched</th></tr></thead>
       <tbody><tr><th scope="row">24 sharp views</th><td>0.65&nbsp;mm</td><td>0.83&nbsp;mm</td></tr><tr><th scope="row">24 slightly blurred, grainy views</th><td>0.79&nbsp;mm</td><td>1.02&nbsp;mm</td></tr><tr><th scope="row">24 blurred, very grainy views</th><td>0.89&nbsp;mm</td><td>1.15&nbsp;mm</td></tr><tr><th scope="row">6 sharp views</th><td>0.83&nbsp;mm</td><td>1.03&nbsp;mm</td></tr></tbody></table></div>
-    <p>These are still made-up people. Their faces come from the same model that fits them, plus bumps it can’t make, and a render is kinder than a webcam. The detector’s habits were learnt from renders too. So I don’t know yet how close it gets on real faces, and I won’t until I’ve tested it against 3D scans.</p>
+    <p>These are still made-up people. Their faces come from the same model that fits them, plus bumps it can’t make, and a render is kinder than a webcam. The detector’s habits were learnt from renders too.</p>
+    <p><b>Real faces are harder, and this isn’t good enough on them yet.</b> I’ve started testing on the NoW benchmark, which has phone photos of 20 people along with 3D scans of them. In the first run, using all the photos of a person together, adding up landmarks came out 1.34 mm off. The average face was 1.50 mm off. The second look at the skin made it worse, at 1.68 mm. I’m working on why, and I’ll put the results here.</p>
     <p>To see what the additions are worth, I made the faces harder. They have bumps the model can’t make, glasses that pull nearby points 3 mm towards the frame, or a beard that puts the jaw 8 mm out. This test uses made-up landmarks and only the quick fit, and it’s the error after 20 views.</p>
     <div class="scroll"><table><thead><tr><th scope="col">Made-up face</th><th scope="col">Every point equal</th><th scope="col">With weights</th><th scope="col">Weights and corrections</th></tr></thead>
       <tbody><tr><th scope="row">No glasses or beard</th><td>1.2&nbsp;mm</td><td>1.2&nbsp;mm</td><td>1.0&nbsp;mm</td></tr><tr><th scope="row">Glasses</th><td>1.5&nbsp;mm</td><td>1.3&nbsp;mm</td><td>1.2&nbsp;mm</td></tr><tr><th scope="row">Beard</th><td>1.7&nbsp;mm</td><td>1.3&nbsp;mm</td><td>1.2&nbsp;mm</td></tr></tbody></table></div>
@@ -120,7 +121,7 @@
       <li>Beards are painted on the skin, so a short one looks right and a long one stops at the chin.</li>
       <li>Hair is one surface, so gaps, buns and loose curls get smoothed over. Dark hair against a dark background can be missed.</li>
       <li>Very thin or clear frames can be missed, and then they end up on the skin. Strong reflections in the lenses can too.</li>
-      <li>All the accuracy figures are from rendered people. Real faces will probably be further off.</li>
+      <li>Most of the accuracy figures are from rendered people. The first tests on real faces came out a lot worse.</li>
       <li>Following the skin needs a sharp, well-lit picture. Heavy make-up, or a phone that smooths skin, gives it less to go on.</li>
     </ul>
 

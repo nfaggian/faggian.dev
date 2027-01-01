@@ -49,7 +49,7 @@ projects:
         url: https://github.com/nfaggian/areaqnh.faggian.dev/blob/main/docs/spec.md
 
   - id: face
-    name: Your face in 3D
+    name: Morphable Models
     started: 2027-01
     agent: Claude Code
     stack: JavaScript · three.js · MediaPipe
@@ -57,14 +57,14 @@ projects:
     image:
       src: /building/img/face-demo.webp
       width: 1600
-      height: 864
-      alt: "The demo fitting a made-up face. On the left is the true head with green landmark dots on it. On the right is the head that the method has worked out, in grey, with four side views under it and heat maps of how far it is from the average face and from the true one."
-      caption: "A made-up face, so the true shape is known. Left: the true head and its landmarks. Right: the fit, seen from the sides, and how far off it is."
+      height: 1010
+      alt: "The demo with a made-up person in front of the camera. On the left is the camera picture, a short-haired person looking to one side, with green landmark dots on the face. On the right is the 3D head the demo has built, with skin and hair, then four side views of it, then heat maps of how far it is from the average face and how far off it might be."
+      caption: "Left: the camera picture, here of a made-up person, with the landmarks in green. Right: the 3D head built from it, seen from the front and the sides."
     steps:
       - step: spec
         text: "The brief was short: a 3D face from a webcam, built on my PhD research. The method was already written down, equations included, in a paper from 2008."
       - step: check
-        text: "The fit is tested on 24 rendered people whose true shape is known, through the real landmark detector. The average error is 0.65 mm with the sizes matched and 0.83 mm without. Real faces haven't been measured yet."
+        text: "The fit is tested on 24 rendered people whose true shape is known, through the real landmark detector. The average error is 0.65 mm with the sizes matched and 0.83 mm without. Real faces are harder. The first tests against 3D scans came out well over 1 mm, and I'm working on that."
     note: "The landmark detector and the face model are modern and come from Google and the University of Southern California. The demo page says which parts are which."
     links:
       - label: Try it
