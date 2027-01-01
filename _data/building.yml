@@ -57,18 +57,20 @@ projects:
     image:
       src: /building/img/face-demo.webp
       width: 1600
-      height: 863
-      alt: "The demo fitting a made-up face. On the left is the true head with green landmark dots on it. On the right is the larger head that the method has worked out, in skin colour. Its neck and the back of its head fade to a faint outline."
-      caption: "A made-up face, so the true shape is known. Left: the true head and its landmarks. Right: the fit, which fades out where it isn't sure."
+      height: 864
+      alt: "The demo fitting a made-up face. On the left is the true head with green landmark dots on it. On the right is the head that the method has worked out, in grey, with four side views under it and heat maps of how far it is from the average face and from the true one."
+      caption: "A made-up face, so the true shape is known. Left: the true head and its landmarks. Right: the fit, seen from the sides, and how far off it is."
     steps:
       - step: spec
         text: "The brief was short: a 3D face from a webcam, built on my PhD research. The method was already written down, equations included, in a paper from 2008."
       - step: check
-        text: "The fit is tested on made-up faces whose true shape is known. Over 40 of them, the average error fell from 1.2 mm with one view to 0.9 mm with 20. It also ran on recorded video of a real person turning their head."
+        text: "The fit is tested on 24 rendered people whose true shape is known, through the real landmark detector. The average error is 0.65 mm with the sizes matched and 0.83 mm without. Real faces haven't been measured yet."
     note: "The landmark detector and the face model are modern and come from Google and the University of Southern California. The demo page says which parts are which."
     links:
       - label: Try it
         url: /building/face/
+      - label: Paper
+        url: /building/face/paper/
       - label: Code
         url: https://github.com/nfaggian/faggian.dev/tree/main/building/face
       - label: Thesis

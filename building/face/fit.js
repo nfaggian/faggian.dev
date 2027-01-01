@@ -91,7 +91,7 @@ export class Fitter {
   reset() {
     const K = this.K;
     this.A = new Float64Array(K * K); this.B = new Float64Array(K);
-    this.alpha = new Float64Array(K); this.d = new Float64Array(this.n * 3); this.I = new Float64Array(this.n * 9); this.b = new Float64Array(this.n * 3); this.v.fill(1); this.views = []; this.pose = null; this.rms = 0;
+    this.alpha = new Float64Array(K); this.d = new Float64Array(this.n * 3); this.I = new Float64Array(this.n * 9); this.b = new Float64Array(this.n * 3); this.v.fill(1); this.views = []; this.pose = null; this.rms = 0; this.held = false;
   }
 
   /** Landmark positions for the current identity plus expression weights w. */
@@ -222,7 +222,7 @@ export class Fitter {
 
   /** alpha = (A + n * eta * I)^-1 B. Cheap, so eta can change at any time. */
   solve() {
-    const { K } = this;
+    const { K } = this; if (this.held) return this.alpha;   // refine.js has taken over
     const M = Float64Array.from(this.A), N = this.views.length;
     for (let a = 0; a < K; a++) { for (let b = 0; b < a; b++) M[b * K + a] = M[a * K + b]; M[a * K + a] += N * this.eta; }
     this.alpha = solve(M, this.B, K); this.M = M;

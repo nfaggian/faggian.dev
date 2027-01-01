@@ -19,7 +19,7 @@ export class Field {
     for (let i = 0; i < model.rv.length; i++) { const m = model.mat[i]; if (m > 3) { const b = ball[m < 6 ? 0 : 1] ||= { c: [0, 0, 0], v: new Set() }; b.v.add(model.rv[i]); } }
     this.eyes = [0, 1].map((e) => { const b = ball[e]; for (const v of b.v) for (let a = 0; a < 3; a++) b.c[a] += mean[v * 3 + a] / b.v.size; for (const v of b.v) { at[v * 3] = b.c[0]; at[v * 3 + 1] = b.c[1]; at[v * 3 + 2] = b.c[2] + 12; } return b.c; });
     this.pupils = [0, 1].map((e) => [...ball[e].v].reduce((a, b) => (mean[b * 3 + 2] > mean[a * 3 + 2] ? b : a)));
-    const start = new Uint32Array(nv + 1), idx = [], val = [];
+    this.at = at; const start = new Uint32Array(nv + 1), idx = [], val = [];
     for (let v = 0; v < nv; v++) {
       for (let j = 0; j < n; j++) { const d = (at[v * 3] - X0[j * 3]) ** 2 + (at[v * 3 + 1] - X0[j * 3 + 1]) ** 2 + (at[v * 3 + 2] - X0[j * 3 + 2]) ** 2; if (d < 900) { idx.push(j); val.push(k(d)); } }
       start[v + 1] = idx.length;
@@ -56,8 +56,8 @@ export class Field {
   }
 
   /** Expected error in mm at every vertex. */
-  error(out) {
-    const e = this.fitter.spread(this.rows), { near, share, model: { nv } } = this;
+  error(out, e = this.fitter.spread(this.rows)) {
+    const { near, share, model: { nv } } = this;
     for (let v = 0; v < nv; v++) { let s = 0; for (let j = 0; j < 4; j++) s += share[v * 4 + j] * e[near[v * 4 + j]]; out[v] = s; }
     return out;
   }
