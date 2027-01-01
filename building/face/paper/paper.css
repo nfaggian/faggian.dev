@@ -18,3 +18,10 @@ details{margin:0 0 18px;font-size:.95rem}summary{cursor:pointer;color:var(--acce
 .refs{font-size:.92rem;padding-left:2em!important}.paper footer{margin-top:30px}.paper>ol:last-child{margin-bottom:56px}
 @media(max-width:600px){.paper table{font-size:.84rem}.paper td,.paper th{padding-right:8px}.pair{grid-template-columns:1fr}.abstract{padding:16px 16px 4px}}
 @media print{@page{size:A4;margin:17mm 16mm}:root{--bg:#fff!important;--surface:#fff!important;--text:#111!important;--muted:#555!important;--line:#ddd!important;--accent:#0b5cad!important}.nav,footer,.links{display:none}body{font-size:10.5pt;line-height:1.5}.wrap{padding:0;max-width:none}.paper h1{font-size:22pt}.paper h2{font-size:14pt;break-after:avoid}.paper h3{break-after:avoid}figure,table,math[display=block]{break-inside:avoid}header{padding-top:0}.method{zoom:.86;break-inside:auto}.method section{break-inside:avoid}.scroll{overflow:visible}td,th{padding-top:5px!important;padding-bottom:5px!important}a{text-decoration:none}}
+.paper .eq{position:relative;padding-right:44px;overflow-x:auto}.paper .eq .no{position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.92rem}
+.paper .sheet{background:#fff;border-radius:10px;padding:10px;max-width:520px;margin:0 auto}.paper .sheet.method{max-width:none;overflow-x:auto}.paper .sheet.method img{min-width:760px}.paper .sheet img{border-radius:0}
+.paper figure:has([src^=cover]) img,.paper figure:has([src^=contours]) img,.paper figure:has([src^=skin]) img{max-width:620px;margin:0 auto}
+.paper caption{caption-side:top;text-align:left;font-size:.92rem;color:var(--muted);padding:0 0 8px;line-height:1.45}.paper .scroll{margin:22px 0}
+@media print{.paper .sheet.method img{min-width:0}}
+.paper .scroll td:first-child,.paper .scroll th:first-child{white-space:normal}.paper #tab\:versions td,.paper #tab\:params td{white-space:normal}
+@media(max-width:600px){.paper .eq{padding-right:0}.paper .eq math{display:block;overflow-x:auto;overflow-y:hidden}.paper .eq .no{position:static;display:block;text-align:right;transform:none}.paper td{white-space:normal}.paper caption{white-space:normal}}

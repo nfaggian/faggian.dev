@@ -89,6 +89,7 @@ footer{border-top:1px solid var(--line);padding:22px 0;font-size:.9rem;color:var
 .method .key{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 12px;font-size:.92rem}
 .method .key span::before{content:"";display:inline-block;width:20px;height:13px;margin-right:8px;vertical-align:-1px;border-radius:4px;border:1.5px dashed var(--edge)}
 .method figcaption,.result figcaption{margin-top:12px;font-size:.92rem;line-height:1.5;color:var(--muted)}
+.pic{margin:22px 0 26px}.pic img{display:block;width:100%;max-width:560px;height:auto;border-radius:10px}.pic.wide img{max-width:none}.pic .card{max-width:520px;padding:12px;border-radius:10px;background:#fff}.pic .card img{border-radius:0}.pic figcaption{margin-top:10px;font-size:.92rem;line-height:1.5;color:var(--muted)}.pic small{font-size:.85rem}
 .text math{font-size:1.06em}.text>math[display=block]{margin:14px 0;overflow-x:auto;overflow-y:hidden;padding:4px 0}
 .result{margin:0 0 36px}.result .sheet{display:grid;grid-template-columns:1fr 2fr;gap:8px 16px;align-items:center;padding:16px;border-radius:14px;background:#e7e9e8;color:#3d474e}
 .result img{display:block;width:100%;height:auto}.result .rest p{display:grid;margin:4px 0 14px;font-size:.82rem;line-height:1.35;text-align:center}.result .rest p:last-child{margin-bottom:0}.result .four{grid-template-columns:repeat(4,1fr)}.result .rest .two{grid-template-columns:1fr 1fr;gap:16px}
