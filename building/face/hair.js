@@ -13,7 +13,7 @@
 import { BOX } from './segment.js';
 
 export const TH = 128, RW = 88;                  // directions round the head, and rows from the chest to the crown
-const LOW = 48, H = 215, C = [0, 45, 8], FINE = 320;   // rows below the centre, how far down they go (mm), the centre, pixels across the picture read
+export const LOW = 48, H = 215; const C = [0, 45, 8], FINE = 320;   // rows below the centre, how far down they go (mm), the centre, pixels across the picture read
 const ARC = 60, LEVELS = 54, RAYS = ARC + 2 * LEVELS, KEEP = 24;   // lines to the outline: fanned out above the centre, and level on each side below it
 const N = TH * RW, STRANDS = 13000, STEPS = 9;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -34,8 +34,8 @@ export class Hair {
       const t = i / TH * 2 * Math.PI, p = Math.max(0, (j - LOW) / (RW - 1 - LOW)) * Math.PI / 2, o = at(i, j) * 3; this.from[j] = j < LOW ? C[1] - H * (1 - j / LOW) : C[1];
       this.dir[o] = Math.sin(t) * Math.cos(p); this.dir[o + 1] = Math.sin(p); this.dir[o + 2] = -Math.cos(t) * Math.cos(p);
     }
-    for (const k of ['scalp', 'cap', 'cov', 'covW', 'r', 'show', 'sure', 'tmp', 'line', 'y', 'want', 'hold', 'flat']) this[k] = new Float32Array(N);
-    for (const [k, d] of [['pos', 3], ['nor', 3], ['flow', 3], ['lines', 6], ['run', 6]]) this[k] = new Float32Array(N * d);
+    for (const k of ['deep', 'scalp', 'cap', 'cov', 'covW', 'r', 'show', 'sure', 'tmp', 'line', 'y', 'want', 'hold', 'flat']) this[k] = new Float32Array(N);
+    for (const [k, d] of [['pos', 3], ['under', 3], ['nor', 3], ['flow', 3], ['lines', 6], ['run', 6]]) this[k] = new Float32Array(N * d); this.way = new Uint8Array(N * 4); this.long = 20;
     this.keys = []; this.reach = new Float32Array(RAYS); this.ext = new Float32Array(N); this.ray = new Int16Array(N);
     this.fine = Object.assign(document.createElement('canvas'), { width: FINE, height: FINE }).getContext('2d', { willReadFrequently: true }); this.grey = new Float32Array(FINE * FINE);
     // Each strand keeps its own start, length, height and shade.
@@ -58,9 +58,9 @@ export class Hair {
         const o = at(x, y), r = u * uv[a + 2] + v * uv[b + 2] + w * uv[c + 2]; if (r > scalp[o]) scalp[o] = r;
       }
     }
-    // Close the few gaps at the crown, then let hair hang from the widest part of the head and not follow the neck in.
+    // Close the few gaps at the crown, then let long hair hang from the widest part of the head and not follow the neck in.
     for (let j = 0; j < RW; j++) for (let i = 0; i < TH; i++) { const o = at(i, j); if (!scalp[o]) { let s = 0, n = 0; for (let d = 1; d < 9; d++) for (const p of [at(i + d, j), at(i - d, j), at(i, Math.max(0, j - d)), at(i, Math.min(RW - 1, j + d))]) if (scalp[p]) { s += scalp[p]; n++; } scalp[o] = n ? s / n : 90; } }
-    this.cap.set(scalp); this.blur(this.cap, 3); for (let j = LOW - 10; j >= 0; j--) for (let i = 0; i < TH; i++) { const o = at(i, j); this.cap[o] = Math.max(Math.min(scalp[o], 70), this.cap[at(i, j + 1)] - 0.35); }
+    this.cap.set(scalp); this.blur(this.cap, 3); const hang = this.hangs || 0; for (let j = LOW - 10; j >= 0; j--) for (let i = 0; i < TH; i++) { const o = at(i, j); this.cap[o] = Math.max(this.cap[o], hang * Math.max(Math.min(scalp[o], 70), this.cap[at(i, j + 1)] - 0.35)); }
     this.shaped = true;
   }
   /** Fill small holes. */
@@ -85,12 +85,12 @@ export class Hair {
     const { rim, o: mid, up } = this.keys[this.latest]; for (let o = TH; o < N - TH; o++) {
       const dx = dir[o * 3], dy = dir[o * 3 + 1], dz = dir[o * 3 + 2], face = R[6] * dx + R[7] * dy + R[8] * dz, w = ((Math.sqrt(1 - face * face) - 0.96) / 0.04); if (w <= 0) continue;
       const d = cap[o]; see(C[0] + dx * d, from[(o / TH) | 0] + dy * d, C[2] + dz * d); const u = (q[0] - mid[0]) / s, v = (q[1] - mid[1]) / s, h = u * up[0] + v * up[1], a = u * up[1] - v * up[0], g = (-h / H * LEVELS) | 0; if (h < 0 && g >= LEVELS) continue;
-      const m = rim[h >= 0 ? Math.min(ARC - 1, (Math.atan2(h, a) / Math.PI * ARC) | 0) : ARC + g + (a > 0 ? 0 : LEVELS)]; if (m === -1) continue; const k = 0.5 * w * w; covW[o] = Math.min(6, covW[o] + k); cov[o] += ((m > (h >= 0 ? Math.hypot(h, a) : Math.abs(a)) - 1 ? 1 : 0) - cov[o]) * k / covW[o];
+      let m = rim[h >= 0 ? Math.min(ARC - 1, (Math.atan2(h, a) / Math.PI * ARC) | 0) : ARC + g + (a > 0 ? 0 : LEVELS)]; const far = h >= 0 ? Math.hypot(h, a) : Math.abs(a); if (m === -1) continue; if (m < -1) m = -m - 2; const k = 0.5 * w * w; covW[o] = Math.min(6, covW[o] + k); cov[o] += ((m > far - 1 ? 1 : 0) - cov[o]) * k / covW[o];
     }
     this.solve(); if (this.amount > 0.02) this.comb(still, pose, f, see, q, part, light);
   }
 
-  /** Keep this view's outline: how far out the hair's edge is along each line, in mm. -1: can't tell, -2: skin is further out, 0: nothing there. */
+  /** Keep this view's outline: how far out the hair's edge is along each line, in mm. -1: can't tell, -2 - d: skin is further out than the hair, which ends at d. 0: nothing there. */
   keep(view, see, q, part) {
     see(...C); const o = [...q]; see(C[0], C[1] - 100, C[2]); const ax = o[0] - q[0], ay = o[1] - q[1], l = Math.hypot(ax, ay) || 1, { s } = view;
     const up = [ax / l, ay / l], rim = view.rim = new Float32Array(RAYS).fill(-1); view.o = o; view.up = up;
@@ -102,7 +102,7 @@ export class Hair {
         q[0] = bx + dx * d; q[1] = by + dy * d; const hair = part(1); if (hair < 0) { edge = gap < 6; break; }
         if (hair > 0.5) { last = d; gap = 0; } else { if (last >= 0 && gap === 0) last += 1.5 * (was - 0.5) / Math.max(0.01, was - hair); if (part(2) > 0.5) { bare = d; gap = Math.min(gap, 1); } else if (++gap > (n < ARC || last >= 0 ? 7 : 60)) break; } was = hair;
       }
-      rim[n] = edge ? -1 : bare > last + 5 ? -2 : Math.max(0, last);
+      rim[n] = edge ? -1 : bare > last + 5 ? -2 - Math.max(0, last) : Math.max(0, last);
     }
     const { keys } = this, yaw = Math.atan2(view.R[2], view.R[8]), tip = Math.asin(clamp(-view.R[5], -1, 1)); view.at = [yaw, tip]; let near = 0, least = 1e9;
     keys.forEach((k, i) => { const d = Math.hypot(k.at[0] - yaw, k.at[1] - tip); if (d < least) { least = d; near = i; } }); // A view almost the same as one already kept is averaged with it, so that one bad picture can't undo a good one.
@@ -149,23 +149,27 @@ export class Hair {
     let top = 0, seen = 0; for (let j = LOW; j < RW - 2; j++) for (let i = 0; i < TH; i++) { const o = at(i, j); if (covW[o] > 0.3 && (i < 44 || i > TH - 44)) { top += cov[o]; seen++; } } const full = seen > 30 ? smooth(0.35, 0.75, top / seen) : 0;
     const row = this.row ||= new Float32Array(RW); for (let j = 0; j < LOW; j++) { let a = 0, b = 0; for (let i = -24; i <= 24; i++) { const o = at(i, j); a += cov[o] * covW[o]; b += covW[o]; } const usual = full * smooth(C[1] - 95, C[1] - 75, this.from[j]); row[j] = (a + 2 * usual) / (b + 2); }
     for (let o = 0; o < N; o++) { hold[o] = covW[o]; want[o] = covW[o] * cov[o]; }
+    // The camera never sees behind the ears. If the top and sides have hair, so does the back of the head there, down to the nape.
+    for (let j = 0; j < RW - 2; j++) { const low = j >= LOW ? 1 : smooth(C[1] - 70, C[1] - 50, this.from[j]); for (let i = -30; i <= 30; i++) { const o = at(i, j), k = 0.25 * low * smooth(30, 22, Math.abs(i)); hold[o] += k; want[o] += k * full; } }
     this.relax(show, want, hold, 0.12, 0.03, (j) => (j >= LOW ? full : row[j]), 0.01);
     for (let o = 0; o < N; o++) { show[o] = clamp(show[o], 0, 1); const k = (o / TH) | 0, i = o % TH, near = 0.97 * Math.max(sure[at(i - 1, k)], sure[at(i + 1, k)], k > LOW ? sure[at(i, k - 1)] : 0, k > LOW && k < RW - 1 ? sure[at(i, k + 1)] : 0); sure[o] = Math.max(Math.min(1, covW[o] * 1.5), near); }
-    const edge = this.edge ||= new Float32Array(N); edge.set(show); this.close(edge); this.blur(edge, 1); this.line.set(edge); this.blur(edge, 1);
+    const edge = this.edge ||= new Float32Array(N); edge.set(show); this.close(edge); this.blur(edge, 1); this.line.set(edge); this.blur(edge, 1); const taper = this.taper ||= new Float32Array(N); taper.set(edge); this.blur(taper, 5);   // thin towards its edges, over a couple of centimetres
     const rounds = this.ready ? 2 : 4; this.surface(); for (let n = 0; n < rounds; n++) { this.carve(n ? -1 : this.latest); this.surface(); }
     const { pos, nor, dir } = this;
     for (let j = 0; j < RW; j++) for (let i = 0; i < TH; i++) {
       const o = at(i, j) * 3, l = at(i - 1, j) * 3, m = at(i + 1, j) * 3, d = at(i, Math.max(0, j - 1)) * 3, u = at(i, Math.min(RW - 1, j + 1)) * 3, ax = pos[m] - pos[l], ay = pos[m + 1] - pos[l + 1], az = pos[m + 2] - pos[l + 2], bx = pos[u] - pos[d], by = pos[u + 1] - pos[d + 1], bz = pos[u + 2] - pos[d + 2];
       let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, k = Math.hypot(x, y, z); if (j === RW - 1 || k < 1e-6) { x = 0; y = 1; z = 0; k = 1; } if (x * dir[o] + y * dir[o + 1] + z * dir[o + 2] < 0) k = -k; nor[o] = x / k; nor[o + 1] = y / k; nor[o + 2] = z / k;
     }
-    this.top = 0; for (let o = LOW * TH; o < N; o += 3) if (show[o] > 0.5 && pos[o * 3 + 1] > this.top) this.top = pos[o * 3 + 1]; this.ready = true;
+    this.top = 0; for (let o = LOW * TH; o < N; o += 3) if (show[o] > 0.5 && pos[o * 3 + 1] > this.top) this.top = pos[o * 3 + 1]; this.ready = true; if (!this.combed) this.lay();
   }
 
   /** From thickness to a surface that lies flat at the hairline, and always clears the head. */
   surface() {
     const { r, cap, scalp, y, edge, flat, pos, dir, from, usual } = this;
-    for (let o = 0; o < N; o++) { const hair = smooth(0.3, 0.75, edge[o]); flat[o] = 0.15 + 0.85 * hair; r[o] = Math.max(cap[o] + y[o] * flat[o], Math.min(scalp[o], cap[o] + 25) + 1.5 + Math.min(4, usual * 0.3) * hair); }
+    for (let o = 0; o < N; o++) { const seen = smooth(0.3, 0.8, this.sure[o]), hair = smooth(0.3, 0.75, edge[o]) * smooth(0.3 + 0.2 * (1 - seen), 0.7 + 0.3 * (1 - seen), this.taper[o]); flat[o] = 0.12 + 0.88 * hair; r[o] = Math.max(cap[o] + y[o] * flat[o], Math.min(scalp[o], cap[o] + 25) + 1.5 + Math.min(4, usual * 0.3) * hair); }
     for (let j = 0; j < RW; j++) for (let i = 0; i < TH; i++) { const o = at(i, j); pos[o * 3] = C[0] + dir[o * 3] * r[o]; pos[o * 3 + 1] = from[j] + dir[o * 3 + 1] * r[o]; pos[o * 3 + 2] = C[2] + dir[o * 3 + 2] * r[o]; }
+    // The layers of strands run from a little way in to the outside.
+    const { under, deep, scalp: sc } = this, most = 7 + 13 * (this.hangs || 0); for (let o = 0; o < N; o++) { const j = (o / TH) | 0, g = smooth(0.55, 1, this.taper[o]), d = deep[o] = Math.max(1.5, (1 - g) * (r[o] - Math.min(sc[o], cap[o]) + 1) + g * Math.min(0.7 * (r[o] - cap[o]), most)), q = r[o] - d; under[o * 3] = C[0] + dir[o * 3] * q; under[o * 3 + 1] = from[j] + dir[o * 3 + 1] * q; under[o * 3 + 2] = C[2] + dir[o * 3 + 2] * q; }
   }
 
   /** Read which way the strands run, from the picture. */
@@ -185,8 +189,12 @@ export class Hair {
     // The usual colour of the hair, for places with no picture of their own.
     if (n > 20 && light.rows) { const k = this.combed++ ? 0.2 : 1; this.tone = this.tone.map((v, h) => v + k * (sum3[h] / n * light.skin[h] / Math.max(light.rows[h][0] + 0.75 * light.rows[h][3], light.skin[h] * 0.22) - v)); }
     if (n > 20) this.curl += 0.2 * (clamp((0.5 - curl / n) / 0.3, 0, 1) - this.curl);
-    // Share directions with the neighbours, then start from hair that falls from the crown and turn it to fit.
-    const { run, flow } = this; run.set(lines);
+    this.lay();
+  }
+
+  /** Which way the hair runs everywhere: it falls from the crown unless the picture says otherwise. Also how long it is, and the same directions on the map the strands are drawn on. */
+  lay() {
+    const { run, flow, lines, pos, nor, show, way, under, dir, deep } = this; run.set(lines);
     for (let turn = 0; turn < 3; turn++) for (let j = 0; j < RW; j++) for (let i = 0; i < TH; i++) { const o = at(i, j) * 6, n = [at(i - 1, j), at(i + 1, j), at(i, Math.max(0, j - 1)), at(i, Math.min(RW - 1, j + 1))]; for (let h = 0; h < 6; h++) { let v = 0; for (const p of n) v += run[p * 6 + h]; run[o + h] = lines[o + h] * 0.5 + 0.235 * v * 0.9; } }
     for (let o = 0; o < N; o++) {
       const k = o * 3, m = o * 6; let x = pos[k], y = pos[k + 1] - 150, z = pos[k + 2] + 45, l; if (pos[k + 1] < C[1]) { const g = smooth(C[1], C[1] - 50, pos[k + 1]); x *= 1 - g; z *= 1 - g; y = -Math.hypot(y * (1 - g), 40); }
@@ -194,18 +202,28 @@ export class Hair {
       const a = run[m], b = run[m + 1], c2 = run[m + 2], d2 = run[m + 3], e = run[m + 4], g = run[m + 5], own = 0.12; for (let turn = 0; turn < 4; turn++) { const u = a * x + b * y + c2 * z + own * x, v = b * x + d2 * y + e * z + own * y, w = c2 * x + e * y + g * z + own * z; x = u; y = v; z = w; side(); }
       flow[k] = x; flow[k + 1] = y; flow[k + 2] = z;
     }
+    // Long hair hangs below the ears. Short hair is about as long as it is thick.
+    let hangs = 0, all = 0; for (let j = 2; j < RW - 1; j++) for (let i = 0; i < TH; i++) { const o = j * TH + i; if (show[o] < 0.5) continue; all++; if (pos[o * 3 + 1] < C[1] - 45) hangs++; }
+    const long = all ? smooth(0.04, 0.22, hangs / all) : 0; this.hangs = long; this.long = Math.round((clamp(this.usual * 2.2 - 8, 8, 55) * (1 - long) + 80 * long) * (1 - 0.45 * this.curl));
+    // The direction on the map: how far across and up it a mm along the strand goes.
+    for (let j = 0; j < RW; j++) for (let i = 0; i < TH; i++) {
+      const o = at(i, j), k = o * 3, l = at(i - 1, j) * 3, r = at(i + 1, j) * 3, d = at(i, Math.max(0, j - 1)) * 3, u = at(i, Math.min(RW - 1, j + 1)) * 3, n = j === 0 || j === RW - 1 ? 1 : 2;
+      const ax = (pos[r] - pos[l]) / 2, ay = (pos[r + 1] - pos[l + 1]) / 2, az = (pos[r + 2] - pos[l + 2]) / 2, bx = (pos[u] - pos[d]) / n, by = (pos[u + 1] - pos[d + 1]) / n, bz = (pos[u + 2] - pos[d + 2]) / n;
+      const aa = ax * ax + ay * ay + az * az + 1e-4, bb = bx * bx + by * by + bz * bz + 1e-4, ab = ax * bx + ay * by + az * bz, fa = flow[k] * ax + flow[k + 1] * ay + flow[k + 2] * az, fb = flow[k] * bx + flow[k + 1] * by + flow[k + 2] * bz, det = aa * bb - ab * ab + 1e-6;
+      const p = (fa * bb - fb * ab) / det / TH, q = (fb * aa - fa * ab) / det / RW, m = Math.hypot(p, q) || 1; way[o * 4] = 127.5 + 127.5 * p / m; way[o * 4 + 1] = 127.5 + 127.5 * q / m; way[o * 4 + 2] = 255 * Math.sqrt(Math.min(1, m / 0.05)); way[o * 4 + 3] = 255;
+    }
   }
 
   /** Lay out some of the strands again. Returns the range that changed. */
   grow(count) {
     const { strand, width, seed, r, show, sure, flow, from, dir } = this, q = [0, 0, 0], a = this.next, b = Math.min(STRANDS, a + count); this.next = b === STRANDS ? 0 : b;
     for (let n = a; n < b; n++) {
-      const g = seed[n], step = g.long / STEPS, base = n * (STEPS + 1), k0 = at(Math.round(g.i), Math.round(g.j)), p = (i, j, v) => { const o = at(Math.floor(i), j | 0), h = at(Math.floor(i) + 1, j | 0), m = o + (j < RW - 1 ? TH : 0), w = h + (j < RW - 1 ? TH : 0), x = i - Math.floor(i), y = j - (j | 0); return (v[o] * (1 - x) + v[h] * x) * (1 - y) + (v[m] * (1 - x) + v[w] * x) * y; };
+      const g = seed[n], scale = clamp(this.long / 48, 0.3, 1.4), step = g.long * scale / STEPS, base = n * (STEPS + 1), k0 = at(Math.round(g.i), Math.round(g.j)), p = (i, j, v) => { const o = at(Math.floor(i), j | 0), h = at(Math.floor(i) + 1, j | 0), m = o + (j < RW - 1 ? TH : 0), w = h + (j < RW - 1 ? TH : 0), x = i - Math.floor(i), y = j - (j | 0); return (v[o] * (1 - x) + v[h] * x) * (1 - y) + (v[m] * (1 - x) + v[w] * x) * y; };
       if (show[k0] < 0.35) { for (let i = 0; i <= STEPS; i++) width[base + i] = 0; continue; }
       const t = g.i / TH * 2 * Math.PI, e = Math.max(0, (g.j - LOW) / (RW - 1 - LOW)) * Math.PI / 2, d = p(g.i, g.j, r), home = [C[0] + Math.sin(t) * Math.cos(e) * d, (g.j < LOW ? C[1] - H * (1 - g.j / LOW) : C[1]) + Math.sin(e) * d, C[2] - Math.cos(t) * Math.cos(e) * d], first = Math.round(g.back * STEPS);
       for (const way of [-1, 1]) {
         let [x, y, z] = home, fx = 0, fy = 0, fz = 0; for (let i = first; way > 0 ? i <= STEPS : i >= 0; i += way) {
-          place(x, y, z, q); const o = at(Math.round(q[0]), Math.min(RW - 1, Math.round(q[1]))), rr = p(q[0], Math.min(RW - 1, q[1]), r), u = i / STEPS, wave = (1.2 + 5 * this.curl) * Math.sin(g.phase + u * (4 + 7 * this.curl)), up = rr + (g.lift - 0.45) * 4.5 + g.stray * u * u + 0.3 * wave;
+          place(x, y, z, q); const o = at(Math.round(q[0]), Math.min(RW - 1, Math.round(q[1]))), rr = p(q[0], Math.min(RW - 1, q[1]), r), u = i / STEPS, wave = (1.2 + 5 * this.curl) * Math.min(1, 0.25 + scale) * Math.sin(g.phase + u * (4 + 7 * this.curl)), up = rr - 0.5 - g.lift * Math.min(5, 0.6 * p(q[0], Math.min(RW - 1, q[1]), this.deep)) + 0.35 * g.stray * scale * u * u + 0.2 * wave;
           // Put it back on the surface, at its own height.
           const c = at(Math.round(q[0]), Math.min(RW - 1, Math.round(q[1]))) * 3, ty = y < C[1] ? y : C[1], m = up / (q[2] || 1); x = C[0] + (x - C[0]) * m; z = C[2] + (z - C[2]) * m; y = ty + (y - ty) * m;
           let ax = flow[c], ay = flow[c + 1], az = flow[c + 2]; if (i !== first) { const l = Math.hypot(ax = ax * 0.6 + fx * 0.4, ay = ay * 0.6 + fy * 0.4, az = az * 0.6 + fz * 0.4) || 1; ax /= l; ay /= l; az /= l; } fx = ax; fy = ay; fz = az;

@@ -4,9 +4,10 @@
 // hasn't seen, or the fit isn't sure of, fades out. The room's light is estimated and divided out
 // of each frame, so views from both sides match and the head can be lit again when it's drawn.
 import * as T from './lib/three.module.min.js';
-import { TH, RW, STRANDS, STEPS } from './hair.js';
+import { TH, RW, LOW, H, STRANDS, STEPS } from './hair.js';
 
-const SIZE = [1536, 1024], GLASS = [1024, 320], HAIR = [1024, 768], DEPTH = 384;   // texture sizes
+const SIZE = [1536, 1024], GLASS = [1024, 320], HAIR = [1024, 768], DEPTH = 384;
+const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, COMBED = PHONE ? [512, 352] : [1024, 704], LAYERS = PHONE ? 12 : 22;   // phones get fewer layers of hair, and coarser strands in them   // texture sizes
 const CAP = 9;                                   // most weight a texel can hold, so better views can still change it
 
 // The camera image position of a model point. pose = (pixels per mm, tx, ty).
@@ -183,31 +184,59 @@ export class View {
     m.frustumCulled = false; m.renderOrder = 2; m.visible = false; this.body.add(m);
   }
 
-  /** Hair: a surface painted from the camera, and strands over it that take their colour from that paint. */
+  /** Hair: many thin layers between the scalp side of the hair and its outside. Each layer lets through the strands that reach its height. */
   makeHair() {
     const g = this.hairGeometry = new T.BufferGeometry(), across = TH + 1, n = across * RW, a = (k, d) => { const b = new T.BufferAttribute(new Float32Array(n * d), d); b.setUsage(T.DynamicDrawUsage); g.setAttribute(k, b); return b.array; };
-    for (const [k, d] of [['position', 3], ['normal', 3], ['flow', 3], ['show', 2], ['atlas', 2]]) a(k, d); const uv = g.attributes.atlas.array, id = [];
+    for (const [k, d] of [['position', 3], ['inner', 3], ['normal', 3], ['flow', 3], ['show', 3], ['atlas', 2]]) a(k, d); const uv = g.attributes.atlas.array, id = [];
     for (let j = 0; j < RW; j++) for (let i = 0; i < across; i++) { uv[(j * across + i) * 2] = i / TH; uv[(j * across + i) * 2 + 1] = (j + 0.5) / RW; if (j < RW - 1 && i < TH) { const o = j * across + i; id.push(o, o + 1, o + across, o + 1, o + across + 1, o + across); } }
     g.setIndex(id);
-    this.hairLook = { map: { value: null }, photo: this.look.photo, clay: this.look.clay, skin: this.shared.skin, show: { value: 0 }, tone: { value: new T.Vector3(0.05, 0.035, 0.025) } };
+    // Random dots, and the same dots smeared along the hair's direction, which is what makes them strands.
+    const dots = new Uint8Array(256 * 256 * 4); let dot = 12345; for (let i = 0; i < dots.length; i++) { dot = (Math.imul(dot, 1664525) + 1013904223) | 0; dots[i] = dot >>> 24; }
+    const noise = this.hairNoise = new T.DataTexture(dots, 256, 256); noise.wrapS = noise.wrapT = T.RepeatWrapping; noise.minFilter = noise.magFilter = T.LinearFilter; noise.needsUpdate = true;
+    const way = this.hairWay = new T.DataTexture(new Uint8Array(TH * RW * 4), TH, RW); way.wrapS = T.RepeatWrapping; way.minFilter = way.magFilter = T.LinearFilter;
+    this.combed = new T.WebGLRenderTarget(...COMBED, { depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.combed.texture.wrapS = T.RepeatWrapping;
+    this.combLook = { way: { value: way }, noise: { value: noise }, reach: { value: 20 }, curl: { value: 0 } };
+    this.combScene = new T.Scene(); const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: this.combLook, depthTest: false, depthWrite: false, blending: T.NoBlending,
+      vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `varying vec2 v; uniform sampler2D way, noise; uniform float reach, curl;
+        // Roughly where a place on the map is on a head, in mm, so that the dots are the same size everywhere.
+        vec3 where(vec2 u) { float t = u.x * 6.28319, j = u.y * ${RW}.0 - 0.5, p = max(0.0, j - ${LOW}.0) / ${RW - 1 - LOW}.0 * 1.5708; return vec3(100.0 * sin(t) * cos(p), j < ${LOW}.0 ? -${H}.0 * (1.0 - j / ${LOW}.0) : 100.0 * sin(p), -100.0 * cos(t) * cos(p)); }
+        vec4 grain(vec2 u, float f) { vec3 p = where(u), n = abs(normalize(vec3(p.x, max(p.y, 0.0) * 1.2, p.z))); vec2 q = n.y > max(n.x, n.z) ? p.xz : n.x > n.z ? p.zy : p.xy; return texture2D(noise, q * f + n.yz * 0.37); }
+        void main() { vec4 sum = vec4(0.0); float all = 0.0; const float STEPS = 14.0; float bend = curl * 2.6 * (grain(v, 0.011).r + grain(v, 0.027).g - 1.0), phase = grain(v, 0.02).b * 40.0;
+          for (float side = -1.0; side < 2.0; side += 2.0) { vec2 p = v; for (float k = 0.0; k < STEPS; k++) {
+            vec4 f = texture2D(way, p); vec2 d = f.xy * 2.0 - 1.0; float m = f.z * f.z * 0.05, l = length(d); if (l > 0.05) { d /= l;
+              float turn = bend + curl * 1.2 * sin(k * 0.9 + phase); d = vec2(d.x * cos(turn) - d.y * sin(turn) * 1.4, d.x * sin(turn) / 1.4 + d.y * cos(turn));
+              p += side * d * m * reach / (2.0 * STEPS); }
+            float w = 1.0 - k / STEPS; sum += w * (grain(p, 0.09) * 0.65 + grain(p, 0.031) * 0.35); all += w; } }
+          gl_FragColor = clamp(0.5 + (sum / all - 0.5) * 3.4, 0.0, 1.0); }` })); quad.frustumCulled = false; this.combScene.add(quad);
+    this.hairLook = { map: { value: null }, combed: { value: this.combed.texture }, photo: this.look.photo, clay: this.look.clay, skin: this.shared.skin, show: { value: 0 }, tone: { value: new T.Vector3(0.05, 0.035, 0.025) }, fine: { value: 1 } };
     const common = `uniform sampler2D map; uniform vec3 clay, skin, tone; uniform float photo, show;
       vec4 look(vec2 uv, float lod) { vec4 t = textureLod(map, uv, lod); for (int i = 2; i < 9; i++) t += textureLod(map, uv, float(i)) * 0.04 * max(0.0, 1.0 - t.a * 12.0); return vec4((t.rgb + tone * 2e-4) / (t.a + 2e-4), t.a); }
       // Hair shines in a band across the strands. One band is white, the other takes the hair's colour.
-      vec3 shine(vec3 base, vec3 F, vec3 N, vec3 V) { vec3 L = normalize(vec3(-0.5, 0.55, 0.9)), H = normalize(L + V); float a = dot(normalize(F + N * 0.12), H), b = dot(normalize(F - N * 0.16), H), on = smoothstep(-0.3, 0.4, dot(N, L));
+      vec3 shine(vec3 base, vec3 F, vec3 N, vec3 V, float open) { vec3 L = normalize(vec3(-0.5, 0.55, 0.9)), H = normalize(L + V); float a = dot(normalize(F + N * 0.12), H), b = dot(normalize(F - N * 0.16), H), on = smoothstep(-0.3, 0.4, dot(N, L)) * open;
         float fl = dot(F, L), body = sqrt(max(0.0, 1.0 - fl * fl)) * mix(0.35, 1.0, clamp(dot(N, L) * 0.6 + 0.4, 0.0, 1.0));
         vec3 sky = mix(vec3(0.38, 0.37, 0.37), vec3(0.72, 0.75, 0.8), N.y * 0.5 + 0.5);
-        return base * (0.15 + sky * 0.6 + body * 0.6) + on * (pow(max(0.0, 1.0 - a * a), 60.0) * (0.006 + 0.25 * dot(base, vec3(0.33))) * vec3(1.0) + pow(max(0.0, 1.0 - b * b), 18.0) * 0.5 * base); }`;
-    const blend = { transparent: true, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, side: T.DoubleSide };
-    const shell = (o) => { const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.hairLook, solid: { value: o ? 1 : 0 } }, ...blend, ...o,
-      vertexShader: 'attribute vec2 atlas, show; attribute vec3 flow; varying vec2 vAt, vShow; varying vec3 vN, vF, vP; void main() { vAt = atlas; vShow = show; vN = normalMatrix * normal; vF = normalMatrix * flow; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: `varying vec2 vAt, vShow; varying vec3 vN, vF, vP; uniform float solid; ${common}
-        void main() { vec4 t = look(vAt, 0.0); vec3 N = normalize(vN), V = normalize(-vP); if (!gl_FrontFacing) N = -N;
-          // At the hairline, go by whether the picture there looks more like hair or more like skin.
-          float a = vShow.x; if (t.a > 0.02) { vec3 h = log(tone + 0.02), c = log(t.rgb + 0.02), k = log(skin + 0.02); float dh = distance(c, h), dk = distance(c, k); a += 0.55 * (dk / (dh + dk + 0.01) - 0.5) * (1.0 - smoothstep(0.8, 1.0, vShow.x)) * smoothstep(0.02, 0.2, vShow.x); }
-          a = smoothstep(0.42, 0.72, a) * mix(0.65, 1.0, smoothstep(0.5, 0.85, vShow.y)) * show;   // the back of the head is a guess until it's seen
-          if (solid > 0.5 ? a < 0.3 : a < 0.01) discard;
-          vec3 base = mix(clay * 0.7, t.rgb * 0.6, photo); gl_FragColor = vec4(pow(clamp(shine(base, normalize(vF), N, V), 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); }` })); m.frustumCulled = false; return m; };
-    const under = shell({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); under.renderOrder = 0.5; const top = shell(); top.renderOrder = 0.6; top.material.depthFunc = T.LessEqualDepth; top.material.depthWrite = false;
+        return (base + 0.006) * (0.12 + sky * 0.55 * open + body * 0.6 * open) + on * (pow(max(0.0, 1.0 - a * a), 34.0) * (0.075 + 0.12 * dot(base, vec3(0.33))) * vec3(1.0) + pow(max(0.0, 1.0 - b * b), 18.0) * 0.45 * base); }`;
+    this.hairMesh = new T.Group(); this.hairLayers = [];
+    for (let k = 0; k < LAYERS; k++) {
+      const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...this.hairLook, up: { value: k / (LAYERS - 1) }, nth: { value: k } }, side: T.DoubleSide, alphaToCoverage: true,
+        vertexShader: `attribute vec2 atlas; attribute vec3 flow, inner, show; uniform float up; varying vec2 vAt; varying vec3 vShow; varying vec3 vN, vF, vP;
+          void main() { vAt = atlas; vShow = show; vN = normalMatrix * normal; vF = normalMatrix * flow; vec4 p = modelViewMatrix * vec4(mix(inner, position, up), 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }`,
+        fragmentShader: `varying vec2 vAt; varying vec3 vShow, vN, vF, vP; uniform float up, nth, fine; uniform sampler2D combed; ${common}
+          void main() { vec4 t = look(vAt, 0.5); vec3 N = normalize(vN), V = normalize(-vP); if (!gl_FrontFacing) N = -N;
+            // At the hairline, go by whether the picture there looks more like hair or more like skin.
+            float a = vShow.x; if (t.a > 0.02) { vec3 h = log(tone + 0.02), c = log(t.rgb + 0.02), k = log(skin + 0.02); float dh = distance(c, h), dk = distance(c, k); a += 0.55 * (dk / (dh + dk + 0.01) - 0.5) * (1.0 - smoothstep(0.8, 1.0, vShow.x)) * smoothstep(0.02, 0.2, vShow.x); }
+            // Hair thins out towards its edge over a centimetre or so, and there's no line where it stops.
+            float g = smoothstep(0.05, 0.42, a) * mix(smoothstep(0.2, 0.5, vShow.z), 1.0, smoothstep(0.5, 0.8, a));
+            // Each layer shows the strands that reach it: all of them at the bottom, few at the top, and fewer where the hair thins out.
+            float x = nth * 0.37, i = floor(x); vec4 c4 = texture2D(combed, vAt + vec2(0.31, 0.17) * floor(nth / 11.0)), pick = vec4(equal(vec4(mod(i, 4.0)), vec4(0.0, 1.0, 2.0, 3.0))), next = vec4(equal(vec4(mod(i + 1.0, 4.0)), vec4(0.0, 1.0, 2.0, 3.0)));
+            float s = mix(dot(c4, pick), dot(c4, next), x - i), need = nth < 0.5 ? 1.0 - g * 1.7 : mix(0.1, 0.58, up) + (1.0 - g) * 0.8 + (1.0 - smoothstep(0.5, 0.85, vShow.y)) * 0.12 * up, edge = max(fwidth(s) * 0.7, 0.02);
+            float on = smoothstep(need - edge, need + edge, s) * step(0.02, g); on *= show; if (on < 0.02) discard;
+            vec3 base = mix(clay * 0.7, t.rgb * 0.8, photo) * (0.7 + 0.6 * s) * mix(0.5, 1.0, up * up * (3.0 - 2.0 * up));
+            vec3 F = normalize(normalize(vF) + N * (0.35 * (s - 0.5) + 0.1));
+            gl_FragColor = vec4(pow(clamp(shine(base, F, N, V, mix(0.35, 1.0, up)), 0.0, 1.0), vec3(1.0 / 2.2)), on); }` }));
+      m.frustumCulled = false; m.renderOrder = 0.5 + k * 0.01; this.hairLayers.push(m); this.hairMesh.add(m);
+    }
     // Strands are ribbons that always face the camera.
     const s = this.strandGeometry = new T.BufferGeometry(), per = STEPS + 1, v = STRANDS * per * 2, put = (k, d) => { const b = new T.BufferAttribute(new Float32Array(v * d), d); if (k !== 'extra') b.setUsage(T.DynamicDrawUsage); s.setAttribute(k, b); return b.array; };
     put('position', 3); put('along', 3); put('side', 1); put('at', 2); put('normal', 3); const extra = put('extra', 2), ids = new Uint32Array(STRANDS * STEPS * 6); let w = 0;
@@ -217,16 +246,21 @@ export class View {
       vertexShader: `attribute vec3 along; attribute float side; attribute vec2 at, extra; varying vec3 vC, vN, vF, vP; ${common}
         void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vF = normalize(normalMatrix * along + vec3(1e-5)); vN = normalize(normalMatrix * normal); vec3 V = normalize(-p.xyz); p.xyz += normalize(cross(vF, V) + vec3(1e-5)) * side * show; vP = p.xyz;
           vec4 t = look(at, 1.0); float d = extra.x; vC = mix(clay * 0.7, t.rgb, photo) * (0.78 + 0.5 * d * d) * mix(0.85, 1.06, extra.y); gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `varying vec3 vC, vN, vF, vP; ${common} void main() { gl_FragColor = vec4(pow(clamp(shine(vC, normalize(vF), normalize(vN), normalize(-vP)), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); }` })); strands.frustumCulled = false; strands.renderOrder = 0.7;
-    this.hairMesh = new T.Group(); this.hairMesh.add(under, top, strands); this.hairMesh.visible = false; this.body.add(this.hairMesh);
+      fragmentShader: `varying vec3 vC, vN, vF, vP; ${common} void main() { gl_FragColor = vec4(pow(clamp(shine(vC, normalize(vF), normalize(vN), normalize(-vP), 1.0), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); }` })); strands.frustumCulled = false; strands.renderOrder = 0.7;
+    this.hairMesh.add(strands);
+    this.hairMesh.visible = false; this.body.add(this.hairMesh);
   }
   showHair(amount) { if (this.hairLook) this.hairLook.show.value = amount; this.hairy = amount > 0.02; }
-  /** Copy the hair's surface in, and some of its strands. */
+  /** Copy the hair's surface in, and comb the strands along it again every so often. */
   setHair(hair, count) {
     this.top = Math.max(this.top || 0, hair.top + (hair.top - (this.top || hair.top)) * 0.1);
-    this.hairLook.tone.value.set(...hair.tone); const g = this.hairGeometry.attributes, { pos, nor, flow, line: show, sure } = hair, across = TH + 1;
-    for (let j = 0; j < RW; j++) for (let i = 0; i < across; i++) { const o = j * TH + i % TH, q = j * across + i; for (let k = 0; k < 3; k++) { g.position.array[q * 3 + k] = pos[o * 3 + k]; g.normal.array[q * 3 + k] = nor[o * 3 + k]; g.flow.array[q * 3 + k] = flow[o * 3 + k]; } g.show.array[q * 2] = show[o] * smoothstep(0, 8, j); g.show.array[q * 2 + 1] = sure[o]; }
-    for (const k of ['position', 'normal', 'flow', 'show']) g[k].needsUpdate = true;
+    this.hairLook.tone.value.set(...hair.tone); const g = this.hairGeometry.attributes, { pos, under, nor, flow, line: show, sure } = hair, across = TH + 1;
+    for (let j = 0; j < RW; j++) for (let i = 0; i < across; i++) { const o = j * TH + i % TH, q = j * across + i; for (let k = 0; k < 3; k++) { g.position.array[q * 3 + k] = pos[o * 3 + k]; g.inner.array[q * 3 + k] = under[o * 3 + k]; g.normal.array[q * 3 + k] = nor[o * 3 + k]; g.flow.array[q * 3 + k] = flow[o * 3 + k]; } g.show.array[q * 3] = show[o] * smoothstep(0, 8, j); g.show.array[q * 3 + 1] = sure[o]; g.show.array[q * 3 + 2] = hair.taper[o]; }
+    for (const k of ['position', 'inner', 'normal', 'flow', 'show']) g[k].needsUpdate = true;
+    if ((this.combAge = (this.combAge || 0) + 1) % 30 === 1 || Math.abs(hair.long - this.combLook.reach.value) > 0.2 * hair.long) {
+      this.hairWay.image.data.set(hair.way); this.hairWay.needsUpdate = true; this.combLook.reach.value = hair.long; this.combLook.curl.value = hair.curl;
+      const { gl } = this, was = gl.getRenderTarget(); gl.setRenderTarget(this.combed); gl.render(this.combScene, this.camera); gl.setRenderTarget(was);
+    }
     if (!count) return; const [a, b] = hair.grow(count), s = this.strandGeometry.attributes, per = STEPS + 1, { strand, width } = hair, q = [0, 0, 0];
     for (let n = a; n < b; n++) for (let k = 0; k < per; k++) {
       const i = n * per + k, o = i * 3, p = (n * per + Math.max(0, k - 1)) * 3, m = (n * per + Math.min(STEPS, k + 1)) * 3, w = i * 2; hair.place(strand[o], strand[o + 1], strand[o + 2], q); const c = Math.min(RW - 1, Math.round(q[1])) * TH + Math.round(q[0]) % TH;
