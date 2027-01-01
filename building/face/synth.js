@@ -36,17 +36,16 @@ export class Person {
   }
 }
 
-/** Mean distance in mm between two shapes over the face, after removing position, turn and size. */
-export function shapeError(a, b, count = 6706, step = 7) {
+/** Distance in mm from each point of one shape to the same point on another, after removing position, turn and size. */
+export function gaps(a, b, out, count = 6706, step = 7) {
   // Linearised similarity alignment: both shapes share the model's frame, so the correction is small.
-  const A = new Float64Array(49), g = new Float64Array(7), rows = [];
+  const A = new Float64Array(49), g = new Float64Array(7);
   const row = (i, k) => { const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; return k === 0 ? [0, z, -y, x, 1, 0, 0] : k === 1 ? [-z, 0, x, y, 0, 1, 0] : [y, -x, 0, z, 0, 0, 1]; };
-  for (let i = 0; i < count; i += step) for (let k = 0; k < 3; k++) {
-    const h = row(i, k), e = b[i * 3 + k] - a[i * 3 + k]; rows.push([h, e]);
-    for (let u = 0; u < 7; u++) { g[u] += h[u] * e; for (let v = 0; v < 7; v++) A[u * 7 + v] += h[u] * h[v]; }
-  }
-  const x = gauss(A, g, 7); let sum = 0;
-  for (let r = 0; r < rows.length; r += 3) { let d = 0; for (let k = 0; k < 3; k++) { const [h, e] = rows[r + k]; d += (e - h.reduce((s, v, u) => s + v * x[u], 0)) ** 2; } sum += Math.sqrt(d); }
-  return sum / (rows.length / 3);
+  for (let i = 0; i < count; i += step) for (let k = 0; k < 3; k++) { const h = row(i, k), e = b[i * 3 + k] - a[i * 3 + k]; for (let u = 0; u < 7; u++) { g[u] += h[u] * e; for (let v = 0; v < 7; v++) A[u * 7 + v] += h[u] * h[v]; } }
+  const q = gauss(A, g, 7);
+  for (let i = 0; i < out.length; i++) { const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2]; out[i] = Math.hypot(b[i * 3] - x - z * q[1] + y * q[2] - x * q[3] - q[4], b[i * 3 + 1] - y + z * q[0] - x * q[2] - y * q[3] - q[5], b[i * 3 + 2] - z - y * q[0] + x * q[1] - z * q[3] - q[6]); }
+  return out;
 }
+/** The average of those over the face. */
+export function shapeError(a, b, count = 6706, step = 7) { const d = gaps(a, b, new Float32Array(count), count, step); let s = 0, n = 0; for (let i = 0; i < count; i += step) { s += d[i]; n++; } return s / n; }
 import { solve as gauss } from './fit.js';
