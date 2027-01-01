@@ -30,8 +30,15 @@
 
   <section id="stage" data-mode="idle" aria-label="3D face demo">
     <ol id="steps" aria-label="The two stages"><li id="step1"><b>Stage one</b><span></span><i></i></li><li id="step2"><b>Stage two</b><span></span><i></i></li></ol>
-    <div class="pane left"><div class="top"><span class="tag" id="left-label">Your camera</span></div>
-      <div class="mirror"><video id="video" playsinline muted></video><canvas id="seen" aria-hidden="true"></canvas></div></div>
+    <div class="pane left"><div class="top"><span class="tag" id="left-label">Your camera</span><span class="legend"><span><i style="background:#ffb020"></i>Model’s edge</span><span><i style="background:#3d8bff"></i>Photo’s edge</span></span></div>
+      <div class="cam"><div class="mirror"><video id="video" playsinline muted></video><canvas id="seen" aria-hidden="true"></canvas></div>
+        <div id="photos" role="group" aria-label="Your photos, one for each side"><button type="button" disabled><canvas aria-hidden="true"></canvas><span>Left side</span></button><button type="button" disabled><canvas aria-hidden="true"></canvas><span>Half left</span></button><button type="button" disabled><canvas aria-hidden="true"></canvas><span>Half right</span></button><button type="button" disabled><canvas aria-hidden="true"></canvas><span>Right side</span></button></div>
+        <div id="reads"><dl>
+          <div><dt>Views used</dt><dd id="views">0</dd></div>
+          <div><dt>Landmark gap</dt><dd id="rms">–</dd></div>
+          <div><dt>Time to update</dt><dd id="ms">–</dd></div>
+          <div class="sim"><dt>Error in the face</dt><dd id="err">–</dd><small id="err-note"></small></div>
+        </dl><div class="poses"><span>Poses used</span><canvas id="map" width="224" height="224" role="img" aria-label="Map of the head poses used. Each dot is a view that went into the fit, and the ring is where you’re facing now."></canvas></div></div></div></div>
     <div class="pane right"><div class="top"><span class="tag">The model’s fit</span>
       <fieldset class="seg"><legend class="sr">How to draw the head</legend>
         <label><input type="radio" name="style" value="photo" checked><span>Photo</span></label><label><input type="radio" name="style" value="shape"><span>Shape</span></label><label><input type="radio" name="style" value="mesh"><span>Mesh</span></label>
@@ -46,21 +53,12 @@
       <p>Your video stays on this device. Nothing is uploaded or saved.</p>
     </div>
     <p id="hint" role="status" aria-live="polite"></p>
-    <fieldset id="compare" hidden><legend class="sr">Compare the face after each stage</legend><label><input type="radio" name="stage2" value="before"><span>After stage one</span></label><label><input type="radio" name="stage2" value="after" checked><span>After stage two</span></label></fieldset>
+    <div id="rounds" role="group" aria-label="The rounds of stage two" hidden><button type="button" id="first"><span>After </span>stage one</button><input id="round" type="range" min="0" max="8" step="1" value="0" aria-label="Round"><button type="button" id="last"><span>After </span>stage two</button><output id="round-says" for="round"></output></div>
   </section>
-  <section id="rounds" hidden aria-label="The rounds of stage two"><p class="legend"><span><i style="background:#ffb020"></i>Model’s edge</span><span><i style="background:#3d8bff"></i>Your photo’s edge</span><button type="button" id="next-photo">Next photo</button></p><label for="round"><b id="round-name"></b><output id="round-says" for="round"></output></label><input id="round" type="range" min="0" max="8" step="1" value="0"></section>
-  <p id="moved" role="status" hidden></p>
   <p class="small" id="simple" hidden>Your browser isn’t giving this page 3D graphics, so it’s drawing a simpler head, without glasses. Closing the browser completely and opening it again often brings the full version back.</p>
 
   <section class="panel" aria-label="Controls and readings">
-    <div class="buttons"><button class="btn primary" id="freeze" type="button">Keep this face</button><button class="btn" id="again" type="button">Reset</button><button class="btn" id="leave" type="button">Close</button></div>
-    <div class="mapbox"><canvas id="map" width="224" height="224" role="img" aria-label="Map of the head poses used so far"></canvas><p><b>Poses used</b>Each dot is a view that went into the fit. The ring is where you’re facing now.</p></div>
-    <dl>
-      <div><dt>Views used</dt><dd id="views">0</dd></div>
-      <div><dt>Landmark gap</dt><dd id="rms">–</dd></div>
-      <div><dt>Time to update</dt><dd id="ms">–</dd></div>
-      <div class="sim"><dt>Error in the face</dt><dd id="err">–</dd><small id="err-note"></small></div>
-    </dl>
+    <div class="buttons"><button class="btn primary" id="freeze" type="button">Keep this face</button><button class="btn" id="again" type="button">Reset</button><button class="btn" id="leave" type="button">Close</button><p id="moved" role="status" hidden></p></div>
     <div class="eta"><label for="eta"><span id="eta-name">Trust in the average face</span> <output id="eta-out" for="eta">0.50</output></label><input id="eta" type="range" min="0" max="1" step="0.01" value="0.5" list="eta-best" aria-describedby="eta-say"><datalist id="eta-best"><option value="0.5"></option></datalist><p class="ends" aria-hidden="true"><span>0</span><button type="button" id="eta-back">0.5 tested best</button><span>1</span></p><p id="eta-say">Move it left and the fit believes every landmark, so mistakes turn into odd features. Move it right and everyone starts to look average.</p></div>
   </section>
 
