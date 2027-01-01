@@ -45,7 +45,8 @@ three.js
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
   THE SOFTWARE.
 
-MediaPipe Tasks Vision and the Face Landmarker model
+MediaPipe Tasks Vision, the Face Landmarker model and the Selfie Multiclass model
+  (the last one with its weights stored at half precision)
   Copyright The MediaPipe Authors. Apache License 2.0, full text below.
   https://github.com/google-ai-edge/mediapipe
 
