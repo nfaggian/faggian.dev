@@ -22,7 +22,7 @@
   </header>
   <section class="abstract"><h2>Summary</h2>
     <p>In 2008 we showed that a 3D morphable face model can be fitted to any number of views by adding each view to two small totals. This paper puts that method behind a webcam, in a web page, and asks what limits it now. The answer is what’s measured, not the model. Fitted straight to a 3D scan, today’s face model gets within 0.24 mm. Fitted to points from a current landmark detector, it’s several times worse, because the detector repeats its mistakes from view to view. Past a handful of views, more of them don’t help.</p>
-    <p>So the method now has two stages. The first is the 2008 update, which gives a face while the head turns. The second keeps the views and solves for the face, poses and expressions together, with three more kinds of evidence: how patches of skin move between views, where the face’s contours fall, and a guess at the face from a recognition network, which takes the average face’s place in the prior. On photos of ten scanned people, the second stage is 0.87 mm from the scan with 8 photos and 0.77 mm with 24, where the average face is 1.39 mm away. Those ten people were used to choose the settings, so the figures are optimistic. Ten more are held back and haven’t been scored.</p>
+    <p>So the method now has two stages. The first is the 2008 update, which gives a face while the head turns. The second keeps the views and solves for the face, poses and expressions together, with three more kinds of evidence: how patches of skin move between views, where the face’s contours fall, and a guess at the face from a recognition network, which takes the average face’s place in the prior. On photos of ten scanned people who weren’t used to choose the settings, the result is 1.09 mm from the scan with 8 photos and 1.00 mm with up to 24. The average face is 1.62 mm away, and the 2008 sum with the same detector 1.46 mm. Most of the gain comes from solving for everything together with the skin. Contours and the guess help with 4 photos, and with more the gain is too small to be sure of.</p>
   </section>
 
   <h2>1. Introduction</h2>
@@ -30,7 +30,7 @@
   <p>The 2008 paper [2] had an answer to both. Each view gives a linear equation in the weights, and only two fixed-size sums of those equations are needed. It was tested on 75 scanned heads turned in software, with points whose positions were known.</p>
   <p>A webcam breaks some of that. The points come from a detector, which tends to be wrong in the same way each time. The camera is close, so perspective matters. The expression moves. Glasses, hair and beards cover parts of the face. This paper makes three points:</p>
   <ul>
-    <li>The 2008 sum still works as the live stage, once the pose, the expression and the trust in each point are handled (section 3).</li>
+    <li>The 2008 sum still works as a live stage, once the pose, the expression and the trust in each point are handled (section 3). With today’s detector it only gets part of the way from the average face to the real one (section 6.5).</li>
     <li>Its least squares form has room for better evidence. Skin patches and contours go in as more rows, and a learnt guess goes in as a different prior (section 4).</li>
     <li>Rendered people are a poor guide to real ones. Settings that gave 0.65 mm on renders did worse than the average face on real photos, and had to be set again (section 6.4).</li>
   </ul>
@@ -148,7 +148,7 @@
 
   <h3>4.6 Render and compare</h3>
   <p>The last step tried is the oldest idea in the field: render the face, compare it with the photo, and adjust [1]. It starts from the fit above and compares about 4,800 points on the face with the photo, by brightness and by 9,000 differences between neighbours. Lighting and skin colour are estimated again in each round, and skin that the lighting can’t explain is left out. It isn’t in the demo.</p>
-  <p>That version treats each photo by itself. A newer one fits all the photos together and lets the expression change. On six made-up people it took the error from 0.63 to 0.41 mm with 8 views. On the ten real people used for tuning it hardly moved: 4 photos went from 1.015 to 0.999 mm, and 8 stayed at 0.87. It learns from how the light on the skin changes as the head turns, and those photos may not show much of that, but I haven’t checked. It’s another case of section 6.4, where a gain on rendered people didn’t carry over.</p>
+  <p>That version treats each photo by itself. A newer one fits all the photos together and lets the expression change. On six made-up people it took the error from 0.63 to 0.41 mm with 8 views. On the ten real people used for tuning, in a test copy of the fit, it hardly moved: 4 photos went from 1.015 to 0.999 mm, and 8 stayed at 0.87. It learns from how the light on the skin changes as the head turns, and those photos may not show much of that, but I haven’t checked. It’s another case of section 6.4, where a gain on rendered people didn’t carry over.</p>
 
   <h3>4.7 Knowing what it doesn’t know</h3>
   <p>Both stages are least squares problems, so each gives a covariance for the face, and from it an expected error at every point. The demo fades out the parts where that’s large. In stage one, only views from new angles bring it down, since another look from the same angle would repeat the same mistakes. The joint fit’s was too small at first. On nine rendered people the true error was 1.77 times what it said, and it’s now multiplied by that. The factor was found with an earlier version and hasn’t been redone, or checked against real scans. Stage one’s hasn’t been calibrated at all.</p>
@@ -190,17 +190,27 @@
     <li>Halving the average bias, instead of using all of it or none, took it to 0.83.</li>
   </ul>
   <p>The same settings give about 0.76 mm on rendered people, so what helped the real ones cost something there. After that, matching skin from two views instead of four took the error with 4 photos from 1.27 to 1.12 mm, and did little with more.</p>
-  <p>The ten people put aside have only been used in that first run, with settings that are no longer in use.</p>
+  <p>The ten people put aside were in that first run too, with settings that are no longer in use. Nothing was chosen on them after that. These figures come from a test copy of the fit that differs slightly from the demo, so they don’t match table 4 exactly.</p>
 
   <h3>6.5 Photos of scanned people</h3>
-  <p>Everything in this section is from the ten people used to choose the settings, so it shows what each part is worth and isn’t a test. The average face is 1.39 mm off.</p>
-  <div class="scroll"><table><thead><tr><th scope="col">Photos of each person</th><th scope="col">4</th><th scope="col">8</th><th scope="col">up to 24</th></tr></thead><tbody><tr><th scope="row">Joint fit, points and skin</th><td>1.14</td><td>0.99</td><td>0.83</td></tr><tr><th scope="row">With contours and the guess</th><td>1.02</td><td>0.87</td><td>0.77</td></tr><tr><th scope="row">With render and compare</th><td>1.03</td><td>0.87</td><td>0.77</td></tr></tbody></table></div>
-  <p class="small">Table 3. Mean error in mm by number of photos. Each row adds to the one above. The first row is the joint fit with the average face as its prior.</p>
-  <p>Contours and the guess are worth about 0.1 mm with a few photos, and less with more, because the skin has already done the work.</p>
+  <p>With the settings fixed, I ran the demo’s fit once on the ten people put aside. Nothing was changed before or after seeing the scores. This is the version that was live on 1 January 2027.</p>
+  <div class="scroll"><table><thead><tr><th scope="col">Photos of each person</th><th scope="col">4</th><th scope="col">8</th><th scope="col">up to 24</th></tr></thead><tbody><tr><th scope="row">The average face</th><td>1.62 ± 0.17</td><td>1.62 ± 0.17</td><td>1.62 ± 0.17</td></tr><tr><th scope="row">Shape-Update</th><td>1.52 ± 0.12</td><td>1.49 ± 0.10</td><td>1.46 ± 0.11</td></tr><tr><th scope="row">Joint fit, points and skin</th><td>1.31 ± 0.07</td><td>1.12 ± 0.07</td><td>1.03 ± 0.06</td></tr><tr><th scope="row">With contours and the guess</th><td>1.23 ± 0.08</td><td>1.09 ± 0.08</td><td>1.00 ± 0.07</td></tr></tbody></table></div>
+  <p class="small">Table 3. The ten held-back people. Mean error in mm, with its standard error over the people.</p>
+  <ul>
+    <li><b>Shape-Update</b> is the 2008 sum as the demo runs it, with the detector’s points. It beats the average face, but not by much, and more photos add little.</li>
+    <li><b>The joint fit</b> with points and skin is where most of the gain is.</li>
+    <li><b>Contours and the guess</b> take off another 0.08 ± 0.04 mm with 4 photos, and eight of the ten people get better. With 8 photos it’s 0.03 ± 0.05, and with 24 it’s 0.04 ± 0.04, so I can’t say they help there.</li>
+  </ul>
+  <p>The worst person is 1.42 mm off with up to 24 photos, and the average median error is 0.79 mm.</p>
+  <div class="scroll"><table><thead><tr><th scope="col">Photos of each person</th><th scope="col">4</th><th scope="col">8</th><th scope="col">up to 24</th></tr></thead><tbody><tr><th scope="row">The average face</th><td>1.38</td><td>1.38</td><td>1.38</td></tr><tr><th scope="row">Shape-Update</th><td>1.36</td><td>1.28</td><td>1.21</td></tr><tr><th scope="row">Joint fit, points and skin</th><td>1.12</td><td>0.99</td><td>0.86</td></tr><tr><th scope="row">With contours and the guess</th><td>1.03</td><td>0.89</td><td>0.80</td></tr></tbody></table></div>
+  <p class="small">Table 4. The ten people used for tuning, run the same way.</p>
+  <p>The people I tuned on do better at every step. Some of that will be the tuning. But their faces are also closer to the average one, 1.38 mm against 1.62, so they were easier to begin with.</p>
+  <p>A few details differ from the demo in both tables. The guess uses all the photos instead of the 8 most frontal, the skin patches aren’t masked by the segmenter, and the focal length is assumed to be 0.8 of the long side instead of 0.85. The photos are spread evenly over each person’s set. A face was found in 173 of the held-back people’s 190 photos, and nobody was left out.</p>
+  <p><b>One photo.</b> The demo’s second stage needs three views, so single photos were only scored in tests, on the ten tuning people.</p>
   <div class="scroll"><table><thead><tr><th scope="col">One photo</th><th scope="col">Error, mm</th></tr></thead><tbody><tr><th scope="row">The average face</th><td>1.39</td></tr><tr><th scope="row">Points only</th><td>1.31</td></tr><tr><th scope="row">and contours</th><td>1.26</td></tr><tr><th scope="row">and render and compare</th><td>1.20</td></tr><tr><th scope="row">and the guess</th><td>1.15</td></tr></tbody></table></div>
-  <p class="small">Table 4. All 141 photos of the ten people, one at a time. Each row adds to the one above.</p>
+  <p class="small">Table 5. All 141 photos of the ten people, one at a time. Each row adds to the one above.</p>
   <p>With one photo there’s no skin to match, so each of the other parts matters more. The guess made seven of the ten people better and three slightly worse. By itself, with no fit at all, it gets 1.32 mm on 36 of these photos, where the average face gets 1.44.</p>
-  <p>Render and compare helps with one or two photos, where there’s little else to go on. With two it took the error from 1.22 to 1.17 mm. With four or more it changes nothing that I’d trust, at least in the version tested here.</p>
+  <p>Render and compare helps with one or two photos, where there’s little else to go on. With two it took the error from 1.22 to 1.17 mm. With 4, 8 and up to 24 it went from 1.015 to 1.031, 0.871 to 0.865 and 0.767 to 0.770, which is no change that I’d trust. Those are from the test copy too.</p>
 
   <h3>6.6 What didn’t help</h3>
   <div class="scroll"><table><thead><tr><th scope="col">Tried on real photos</th><th scope="col">Without</th><th scope="col">With</th></tr></thead><tbody>
@@ -211,22 +221,23 @@
     <tr><th scope="row">One photo: a weaker prior</th><td>1.219</td><td>1.24 to 1.25</td></tr>
     <tr><th scope="row">One photo: the guess, with no allowance for real photos</th><td>1.219</td><td>1.277</td></tr>
   </tbody></table></div>
-  <p class="small">Table 5. Mean error in mm on 36 photos of the tuning people, one photo at a time, with render and compare. Differences of 0.01 mm or less are noise at this size, as far as I can tell.</p>
+  <p class="small">Table 6. Mean error in mm on 36 photos of the tuning people, one photo at a time, with render and compare. Differences of 0.01 mm or less are noise at this size, as far as I can tell.</p>
   <p>Contours depend on finding the right edge. On 24 rendered people with one photo each, they took the error from 1.25 to 1.10 mm, and perfect edges would have made it 1.04. On real photos the edges found are about 2 mm off on average, worst at the forehead and where the jaw crosses the neck.</p>
+  <p>I also tried changing how stage two is solved, on the tuning people with 8 photos, where that copy of the fit gets 0.884 mm. Larger steps gave 0.879, running it until it stopped moving gave 0.889, and halving the weight of the contours gave 0.899. None of those is worth having.</p>
   <p>Curving the patches to follow the skin made no difference on real faces. Averaging several runs of the detector, using its own depth, and shading as extra rows all failed to gain more than 0.01 mm on one photo. Edges of the lips, eyelids and brows were dropped before they were built, because a test on renders showed that even perfect ones could gain at most about 0.07 mm.</p>
 
   <h3>6.7 Hair</h3>
   <p>I drew hairstyles of known shape from 40 head poses, as the segmenter would mark them, and added wobble to the edges and the pose. Eight random styles weren’t used to set anything. The comparison is with my first version, which averaged the thickness seen at each place.</p>
   <div class="scroll"><table><thead><tr><th scope="col">Error on eight random styles</th><th scope="col">Averaging</th><th scope="col">Fitted to outlines</th></tr></thead><tbody><tr><th scope="row">Surface, where an outline shows it</th><td>4.9 mm</td><td>1.9 mm</td></tr><tr><th scope="row">Surface, elsewhere</th><td>7.0 mm</td><td>5.6 mm</td></tr><tr><th scope="row">Outline from angles not seen</th><td>4.2 mm</td><td>2.4 mm</td></tr></tbody></table></div>
-  <p class="small">Table 6. The worst style is 12 mm off where no outline shows it. The test styles are smooth, without gaps, and live on the same grid as the fit, so real hair will do worse.</p>
+  <p class="small">Table 7. The worst style is 12 mm off where no outline shows it. The test styles are smooth, without gaps, and live on the same grid as the fit, so real hair will do worse.</p>
 
   <h2>7. What this doesn’t show</h2>
   <ul>
-    <li><b>A test on people it wasn’t tuned on.</b> The ten held-back people are for that. Until they’re scored, expect the real figures to be worse than table 3, by an amount I haven’t measured.</li>
+    <li><b>A large test.</b> Ten people is few, and the standard errors are wide. They’re also not entirely fresh, because they were among the 20 that showed the first version was wrong. The next version of the demo will be scored on them once more, which makes them a little less fresh again. Both scores will stay here.</li>
     <li><b>Video from a webcam.</b> The NoW photos are sharper than most webcams, and a person’s photos were taken in different conditions. Skin matching needs texture, so make-up, phone skin smoothing, compression and dim light will all cost accuracy.</li>
     <li><b>Glasses and beards.</b> Section 6.2 uses made-up points. I haven’t scored people with and without them separately.</li>
     <li><b>Size.</b> One camera can’t tell a small near face from a large far one, and every figure on real people here is after matching the size.</li>
-    <li><b>A comparison with other methods.</b> The best result listed for single photos on the NoW test set is a mean of 0.95 mm and a median of 0.76 mm [10]. My single-photo figure, 1.15 mm, is on ten of the validation people and was tuned on them, so the two can’t be set side by side. It’s clearly behind. For many views the nearest work is multi-view reconstruction with large networks, such as [15], which needs a desktop graphics card. I haven’t run it.</li>
+    <li><b>A comparison with other methods.</b> The best result listed for single photos on the NoW test set is a mean of 0.95 mm and a median of 0.76 mm [10]. My single-photo figure, 1.15 mm, is on the ten people I tuned on, so the two can’t be set side by side. It’s clearly behind. For many views the nearest work is multi-view reconstruction with large networks, such as [15], which needs a desktop graphics card. I haven’t run it.</li>
   </ul>
   <p>Dense landmarks with a learnt uncertainty [11] attack the same problem from the other end, with a better detector trained on rendered people. Its uncertainties would fit straight into <math><msub><mi>W</mi><mi>i</mi></msub></math>.</p>
 
