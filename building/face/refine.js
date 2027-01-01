@@ -10,11 +10,12 @@
 // It runs in a worker (refine-worker.js) because it takes longer than one frame of video.
 
 const HALF = 6, STEP = 0.75, SIDE = 2 * HALF + 1, PX = SIDE * SIDE;   // a patch: 13 by 13 samples, 0.75 mm apart
-const GAIN = 0.25;      // how much of the detector's expression scores to believe
-const LAND = 0.25;      // the landmarks' say against the skin's
+const GAIN = 1;         // how much of the detector's expression scores to believe
+const LAND = 0.05;      // the landmarks' say against the skin's, for a square mm of error
+const PLAIN = 4, CALM = 4;   // how hard to hold the face near the average one, and an expression near none. These and the line above were set on photos of ten scanned people
 const LOOSE = 0.6, SLIDE = 3, NOISE = 0.3, LIKE = 6, HUBER = 2.5;     // mm a patch may sit off the surface or along it, mm of matching error, samples per independent one, and where to stop trusting
 const FACING = 0.45;
-export const MOST = 24, ROUNDS = 8;
+export const MOST = 24, ROUNDS = 8, LAST = 6;   // views at most, and rounds of work after each one and at the end
 
 /** In place Cholesky of the lower half, then solve for b. Returns false if A isn't positive. */
 function factor(A, n) {
@@ -39,10 +40,9 @@ export class Habits {
   powers(R) { const y = Math.atan2(R[2], R[8]) / 0.8, p = Math.asin(clamp(-R[5], -1, 1)) / 0.4; return this.pairs.map(([i, j]) => y ** i * p ** j); }
   /** How far off the detector will put each landmark at this pose, in mm, for a face x. */
   bias(R, x, out = new Float64Array(this.m)) {
-    const { m, C0, Cx, U, K, nu, qi, gi } = this, P = this.powers(R); out.fill(0);
+    const { m, C0, Cx, K, qi } = this, P = this.powers(R); out.fill(0);
     for (let a = 0; a < P.length; a++) for (let r = 0; r < m; r++) out[r] += P[a] * C0[a * m + r];
     for (let a = 0; a < qi.length; a++) for (let k = 0; k < K; k++) { const g = P[qi[a]] * x[k], o = (a * K + k) * m; if (Math.abs(g) > 1e-4) for (let r = 0; r < m; r++) out[r] += g * Cx[o + r]; }
-    for (let k = 0; k < nu; k++) for (let a = 0; a < gi.length; a++) { const g = P[gi[a]] * x[K + k], o = (k * gi.length + a) * m; if (Math.abs(g) > 1e-4) for (let r = 0; r < m; r++) out[r] += g * U[o + r]; }
     return out;
   }
 }
@@ -78,7 +78,7 @@ export function flatten(grey, w, h, sigma) {
 
 export class Refiner {
   constructor(model, marks, habits) {
-    Object.assign(this, { model, habits }); const { K, nu, points, m } = habits, { nv, mean, nid, id, idScale, nex, ex, exScale } = model, n = this.n = marks.length, ne = this.ne = habits.ne; this.bumps = new Bumps(model, habits); this.Q = K + nu; this.B = 6 + ne;
+    Object.assign(this, { model, habits }); const { K, points, m } = habits, { nv, mean, nid, id, idScale, nex, ex, exScale } = model, n = this.n = marks.length, ne = this.ne = habits.ne; this.bumps = new Bumps(model, habits); this.Q = K; this.B = 6 + ne;
     const rows = (v) => { const out = new Float32Array(3 * K), p = [mean[v * 3], mean[v * 3 + 1], mean[v * 3 + 2]], g = this.bumps.row(p), q = this.bumps.way(p); for (let a = 0; a < 3; a++) { for (let k = 0; k < nid; k++) out[a * K + k] = id[(k * nv + v) * 3 + a] * idScale[k]; for (let k = 0; k < g.length; k++) out[a * K + nid + k] = q[a] * g[k]; } return out; }; this.rows = rows;
     const face = (v) => { const out = new Float32Array(3 * ne); for (let a = 0; a < 3; a++) for (let k = 0; k < nex; k++) { const e = ex[(k * nv + v) * 3 + a] * exScale[k]; if (e) for (let j = 0; j < ne; j++) out[a * ne + j] += e * habits.Em[k * ne + j]; } return out; };
     // Landmarks: where they are on the average face, and how the face, the bumps and the expressions move them.
@@ -92,21 +92,21 @@ export class Refiner {
     this.weight = new Float32Array(PX); let s = 0; for (let y = 0, o = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++, o++) s += this.weight[o] = Math.exp(-((x - HALF) ** 2 + (y - HALF) ** 2) / (2 * (HALF * 0.6) ** 2)); for (let o = 0; o < PX; o++) this.weight[o] /= s;
     this.reset();
   }
-  reset() { this.prior = 1; this.x = new Float64Array(this.Q); this.views = []; this.turnsLeft = 0; this.A = null; this.followed = 0; }
+  reset() { this.prior = 1; this.guess = this.contours = null; this.x = new Float64Array(this.Q); this.views = []; this.turnsLeft = 0; this.A = null; this.followed = 0; }
 
   /**
    * Add a view. p: landmarks in pixels from the picture's centre, y up. w: expression weights. f: focal length.
    * keep: how much to believe each landmark. skin: { data, w, h, x, y, k } is the flattened picture: pixel (i, j) of it is at (x + i / k, y - j / k).
-   * mask: (x, y) => is it bare skin there?
+   * mask: (x, y) => is it bare skin there? box, probe: for the contours, see contour.js.
    */
-  add({ p, w, f, keep, skin, mask }) {
-    const { n, model: { nex } } = this, v = { p, f, skin, mask, keep: keep || new Float32Array(n).fill(1), e: new Float64Array(this.ne), L: new Float64Array(n * 3), M: new Float64Array(this.np * 3), on: true, H: null, settled: 0 };
+  add({ p, w, f, keep, skin, mask, box, probe }) {
+    const { n, model: { nex } } = this, v = { p, f, w, box, probe, skin, mask, keep: keep || new Float32Array(n).fill(1), e: new Float64Array(this.ne), L: new Float64Array(n * 3), M: new Float64Array(this.np * 3), on: true, H: null, settled: 0 };
     for (let i = 0; i < n * 3; i++) { let s = this.X0[i]; for (let k = 0; k < nex; k++) if (w[k]) s += GAIN * w[k] * this.EL[i * nex + k]; v.L[i] = s; } for (let i = 0; i < this.np * 3; i++) { let s = 0; for (let k = 0; k < nex; k++) if (w[k]) s += GAIN * w[k] * this.EP[i * nex + k]; v.M[i] = s; }
     // First guess at the pose: a flat camera, as in fit.js.
     const A = new Float64Array(16), b = [new Float64Array(4), new Float64Array(4)], X = this.land(v); for (let i = 0; i < n; i++) { const r = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2], 1], g = v.keep[i]; for (let a = 0; a < 4; a++) { for (let c = 0; c < 4; c++) A[a * 4 + c] += g * r[a] * r[c]; b[0][a] += g * r[a] * p[i * 2]; b[1][a] += g * r[a] * p[i * 2 + 1]; } }
     factor(A, 4); b.forEach((q) => back(A, 4, q)); const len = (q) => Math.hypot(q[0], q[1], q[2]), s = (len(b[0]) + len(b[1])) / 2, u = b.map((q) => [q[0], q[1], q[2]].map((c) => c / len(q))), add = u[0].map((c, i) => c + u[1][i]), sub = u[0].map((c, i) => c - u[1][i]), la = Math.hypot(...add), ls = Math.hypot(...sub), a1 = add.map((c, i) => (c / la + sub[i] / ls) * Math.SQRT1_2), a2 = add.map((c, i) => (c / la - sub[i] / ls) * Math.SQRT1_2);
     v.R = Float64Array.from([...a1, ...a2, a1[1] * a2[2] - a1[2] * a2[1], a1[2] * a2[0] - a1[0] * a2[2], a1[0] * a2[1] - a1[1] * a2[0]]); v.t = [b[0][3] / s, b[1][3] / s, f / s];
-    for (let k = 0; k < 3; k++) { const { N, g } = this.see(v, true), q = this.B, D = new Float64Array(q * q), h = new Float64Array(q); for (let i = 0; i < q; i++) { h[i] = g[this.Q + i] - (i > 5 ? v.e[i - 6] : 0); for (let j = 0; j < q; j++) D[i * q + j] = N[(this.Q + i) * (this.Q + q) + this.Q + j] + (i === j && i > 5 ? 1 : 0); } if (factor(D, q)) this.move(v, back(D, q, h)); v.H = null; }
+    for (let k = 0; k < 3; k++) { const { N, g } = this.see(v, true), q = this.B, D = new Float64Array(q * q), h = new Float64Array(q); for (let i = 0; i < q; i++) { h[i] = g[this.Q + i] - (i > 5 ? CALM * v.e[i - 6] : 0); for (let j = 0; j < q; j++) D[i * q + j] = N[(this.Q + i) * (this.Q + q) + this.Q + j] + (i === j && i > 5 ? CALM : 0); } if (factor(D, q)) this.move(v, back(D, q, h)); v.H = null; }
     this.views.push(v); this.turnsLeft = ROUNDS + (this.views.length > 5 ? 1 : 3); return v;
   }
   /** Landmark positions for the current face in one view. */
@@ -115,12 +115,11 @@ export class Refiner {
 
   /** What one view's landmarks say: normal equations in the face, and this view's pose and expression. */
   see(v, fresh) {
-    const { n, S, E, x, ne, Q, B, habits } = this, { K, nu, nf, m, C0, Cx, U, F, D, qi, gi } = habits, { R, t, f, p, keep } = v, X = this.land(v), T = Q + B + nf, e = new Float64Array(m);
+    const { n, S, E, x, ne, Q, B, habits } = this, { K, m, C0, Cx, qi } = habits, { R, t, f, p, keep } = v, X = this.land(v), T = Q + B, e = new Float64Array(m);
     const redo = fresh || !v.H || v.settled > 0.004; const H = redo ? (v.H ||= new Float32Array(m * T)).fill(0) : v.H;
     if (redo) {
       const P = v.pow = habits.powers(R);
-      for (let a = 0; a < qi.length; a++) { const g = P[qi[a]]; for (let k = 0; k < K; k++) { const o = (a * K + k) * m; for (let r = 0; r < m; r++) H[r * T + k] += g * Cx[o + r]; } } for (let k = 0; k < nu; k++) for (let a = 0; a < gi.length; a++) { const g = P[gi[a]], o = (k * gi.length + a) * m; for (let r = 0; r < m; r++) H[r * T + K + k] += g * U[o + r]; }
-      for (let k = 0; k < nf; k++) for (let r = 0; r < m; r++) H[r * T + Q + B + k] = F[k * m + r];
+      for (let a = 0; a < qi.length; a++) { const g = P[qi[a]]; for (let k = 0; k < K; k++) { const o = (a * K + k) * m; for (let r = 0; r < m; r++) H[r * T + k] += g * Cx[o + r]; } }
       v.c = new Float64Array(m); for (let a = 0; a < P.length; a++) for (let r = 0; r < m; r++) v.c[r] += P[a] * C0[a * m + r]; v.own = new Float32Array(m * Q); for (let r = 0; r < m; r++) for (let k = 0; k < Q; k++) v.own[r * Q + k] = H[r * T + k];
     }
     for (let i = 0; i < n; i++) {
@@ -131,16 +130,11 @@ export class Refiner {
       for (let k = 0; k < ne; k++) { const a = E[g + k], b = E[g + ne + k], c = E[g + 2 * ne + k]; H[o + Q + 6 + k] = r0[0] * a + r0[1] * b + r0[2] * c; H[q + Q + 6 + k] = r1[0] * a + r1[1] * b + r1[2] * c; }
       H.set([u * cy, cz - u * cx, -cy, 1, 0, -u], o + Q); H.set([-cz + w * cy, -w * cx, cx, 0, 1, -w], q + Q);
     }
-    const W = (r) => LAND * keep[r >> 1] / D[r], J = Q + B, g = new Float64Array(T); let rr = 0; for (let r = 0; r < m; r++) { rr += e[r] * e[r] * keep[r >> 1]; const h = W(r) * e[r], o = r * T; for (let k = 0; k < T; k++) g[k] += h * H[o + k]; } v.rms = Math.sqrt(rr / m);
+    const W = (r) => LAND * keep[r >> 1], g = new Float64Array(T); let rr = 0; for (let r = 0; r < m; r++) { rr += e[r] * e[r] * keep[r >> 1]; const h = W(r) * e[r], o = r * T; for (let k = 0; k < T; k++) g[k] += h * H[o + k]; } v.rms = Math.sqrt(rr / m);
     if (redo) {
-      // The view's own errors are shared with nothing else, so they can be solved for and removed here.
-      const N = new Float64Array(T * T); for (let r = 0; r < m; r++) { const o = r * T, w = W(r); for (let i = 0; i < T; i++) { const h = w * H[o + i], q = i * T; if (h) for (let j = 0; j <= i; j++) N[q + j] += h * H[o + j]; } }
-      const L = v.Lf = new Float64Array(nf * nf), Z = v.Z = new Float64Array(nf * J); for (let i = 0; i < nf; i++) { for (let j = 0; j <= i; j++) L[i * nf + j] = N[(J + i) * T + J + j] + (i === j ? 1 : 0); for (let j = 0; j < J; j++) Z[i * J + j] = N[(J + i) * T + j]; } factor(L, nf);
-      for (let i = 0; i < nf; i++) { for (let k = 0; k < i; k++) { const l = L[i * nf + k]; for (let j = 0; j < J; j++) Z[i * J + j] -= l * Z[k * J + j]; } const l = 1 / L[i * nf + i]; for (let j = 0; j < J; j++) Z[i * J + j] *= l; }
-      const M = v.N = new Float64Array(J * J); for (let i = 0; i < J; i++) for (let j = 0; j <= i; j++) { let s = N[i * T + j]; for (let k = 0; k < nf; k++) s -= Z[k * J + i] * Z[k * J + j]; M[i * J + j] = M[j * J + i] = s; }
+      const N = v.N = new Float64Array(T * T); for (let r = 0; r < m; r++) { const o = r * T, w = W(r); for (let i = 0; i < T; i++) { const h = w * H[o + i], q = i * T; if (h) for (let j = 0; j <= i; j++) N[q + j] += h * H[o + j]; } } for (let i = 0; i < T; i++) for (let j = 0; j < i; j++) N[j * T + i] = N[i * T + j];
     }
-    const h = new Float64Array(nf), out = g.slice(0, J), { Lf: L, Z } = v; for (let i = 0; i < nf; i++) { let s = g[J + i]; for (let k = 0; k < i; k++) s -= L[i * nf + k] * h[k]; h[i] = s / L[i * nf + i]; for (let j = 0; j < J; j++) out[j] -= Z[i * J + j] * h[i]; }
-    return { N: v.N, g: out };
+    return { N: v.N, g };
   }
 
   /** The patches for the current face: where each is, which way it faces, and two directions along it. */
@@ -150,19 +144,31 @@ export class Refiner {
     for (let i = 0; i < np; i++) { let x = 0, y = 0, z = 0; for (const [p, q, r] of ring[i]) { const A = p * 3, B = q * 3, C = r * 3, e0 = P[B] - P[A], e1 = P[B + 1] - P[A + 1], e2 = P[B + 2] - P[A + 2], d0 = P[C] - P[A], d1 = P[C + 1] - P[A + 1], d2 = P[C + 2] - P[A + 2]; x += e1 * d2 - e2 * d1; y += e2 * d0 - e0 * d2; z += e0 * d1 - e1 * d0; } let l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; nor.set([x, y, z], i * 3); l = Math.hypot(x, z) || 1; const u = [-z / l, 0, x / l]; a.set(u, i * 3); b.set([y * u[2], z * u[0] - x * u[2], -y * u[0]], i * 3); }
     return { nor, a, b };
   }
+  /** How the skin curves at each patch, from the vertices round it: height = (k0 l l + 2 k1 l n + k2 n n) / 2 above the flat patch, l and n mm along it. */
+  bend(nor, a, b) {
+    const { P, ring, np } = this, out = new Float64Array(np * 3);
+    for (let i = 0; i < np; i++) {
+      const near = new Set(), N = [1e-3, 0, 0, 1e-3, 0, 1e-3], g = [0, 0, 0]; for (const t of ring[i]) for (const j of t) if (j !== i) near.add(j);
+      for (const j of near) { const d = [0, 1, 2].map((r) => P[j * 3 + r] - P[i * 3 + r]), on = (q) => d[0] * q[i * 3] + d[1] * q[i * 3 + 1] + d[2] * q[i * 3 + 2], l = on(a), n = on(b), up = on(nor), h = [l * l / 2, l * n, n * n / 2]; for (let p = 0, z = 0; p < 3; p++) { g[p] += h[p] * up; for (let q = p; q < 3; q++) N[z++] += h[p] * h[q]; } }
+      const Y = sym3(N); out.set([Y[0] * g[0] + Y[1] * g[1] + Y[2] * g[2], Y[1] * g[0] + Y[3] * g[1] + Y[4] * g[2], Y[2] * g[0] + Y[4] * g[1] + Y[5] * g[2]].map((v) => clamp(v, -0.15, 0.15)), i * 3);
+    }
+    return out;
+  }
+  /** How many views must show a patch before it counts: 2 when there are few, 4 when there are plenty. */
+  get enough() { return clamp(Math.ceil(this.views.length / 6), 2, 4); }
   /** Follow each patch from view to view. */
   follow() {
     const { views, np, P, Ep, ne, weight } = this, { nor, a, b } = this.surf = this.surface(), nv = views.length, V = nv * np, d = new Float64Array(V * 2), seen = new Uint8Array(V), I = this.patch ||= new Float32Array(MOST * np * PX), at = this.at = new Float64Array(V * 3), last = new Float64Array(V), rv = new Float64Array(V), h = new Float64Array(np * 3);
     for (let v = 0; v < nv; v++) { const { R, t, M, e } = views[v]; for (let i = 0; i < np; i++) { const o = (v * np + i) * 3; for (let q = 0; q < 3; q++) { let s = P[i * 3 + q] + M[i * 3 + q]; for (let k = 0; k < ne; k++) s += Ep[(i * 3 + q) * ne + k] * e[k]; at[o + q] = s; } const [x, y, z] = at.subarray(o, o + 3), c = [0, 1, 2].map((r) => R[r * 3] * x + R[r * 3 + 1] * y + R[r * 3 + 2] * z), w = [-t[0] - c[0], -t[1] - c[1], t[2] - c[2]], l = Math.hypot(...w), m = [0, 1, 2].map((r) => R[r * 3] * nor[i * 3] + R[r * 3 + 1] * nor[i * 3 + 1] + R[r * 3 + 2] * nor[i * 3 + 2]); const k = views[v].f / (t[2] - c[2]); seen[v * np + i] = views[v].skin && views[v].on && (w[0] * m[0] + w[1] * m[1] + w[2] * m[2]) / l > FACING && (!views[v].mask || views[v].mask((c[0] + t[0]) * k, (c[1] + t[1]) * k)) ? 1 : 0; } }
-    const mean = new Float32Array(PX), gx = new Float32Array(PX), gy = new Float32Array(PX);
+    const mean = new Float32Array(PX), gx = new Float32Array(PX), gy = new Float32Array(PX), curve = this.bend(nor, a, b), enough = this.enough;
     for (let turn = 0; turn < 3; turn++) for (let i = 0; i < np; i++) {
       let many = 0; mean.fill(0);
       for (let v = 0; v < nv; v++) {
-        const g = v * np + i; if (!seen[g]) continue; const { R, t, f, skin: { data, w: sw, h: sh, x: sx, y: sy, k: sk } } = views[v], o = g * 3, A = [0, 1, 2].map((r) => R[r * 3] * a[i * 3] + R[r * 3 + 1] * a[i * 3 + 1] + R[r * 3 + 2] * a[i * 3 + 2]), Bq = [0, 1, 2].map((r) => R[r * 3] * b[i * 3] + R[r * 3 + 1] * b[i * 3 + 1] + R[r * 3 + 2] * b[i * 3 + 2]), C = [0, 1, 2].map((r) => R[r * 3] * at[o] + R[r * 3 + 1] * at[o + 1] + R[r * 3 + 2] * at[o + 2]); let m = 0; const to = g * PX;
-        for (let y = 0, q = 0; y < SIDE; y++) { const n = (y - HALF) * STEP + d[g * 2 + 1]; for (let x = 0; x < SIDE; x++, q++) { const l = (x - HALF) * STEP + d[g * 2], dz = f * sk / (t[2] - C[2] - A[2] * l - Bq[2] * n); let px = (C[0] + t[0] + A[0] * l + Bq[0] * n) * dz - sx * sk, py = sy * sk - (C[1] + t[1] + A[1] * l + Bq[1] * n) * dz; px = clamp(px, 0, sw - 1.001); py = clamp(py, 0, sh - 1.001); const X = px | 0, Y = py | 0, fx = px - X, fy = py - Y, k = Y * sw + X, z = (data[k] * (1 - fx) + data[k + 1] * fx) * (1 - fy) + (data[k + sw] * (1 - fx) + data[k + sw + 1] * fx) * fy; I[to + q] = z; m += weight[q] * z; } }
+        const g = v * np + i; if (!seen[g]) continue; const { R, t, f, skin: { data, w: sw, h: sh, x: sx, y: sy, k: sk } } = views[v], o = g * 3, A = [0, 1, 2].map((r) => R[r * 3] * a[i * 3] + R[r * 3 + 1] * a[i * 3 + 1] + R[r * 3 + 2] * a[i * 3 + 2]), Bq = [0, 1, 2].map((r) => R[r * 3] * b[i * 3] + R[r * 3 + 1] * b[i * 3 + 1] + R[r * 3 + 2] * b[i * 3 + 2]), C = [0, 1, 2].map((r) => R[r * 3] * at[o] + R[r * 3 + 1] * at[o + 1] + R[r * 3 + 2] * at[o + 2]), Nc = [0, 1, 2].map((r) => R[r * 3] * nor[i * 3] + R[r * 3 + 1] * nor[i * 3 + 1] + R[r * 3 + 2] * nor[i * 3 + 2]), k0 = curve[i * 3] / 2, k1 = curve[i * 3 + 1], k2 = curve[i * 3 + 2] / 2; let m = 0; const to = g * PX;
+        for (let y = 0, q = 0; y < SIDE; y++) { const n = (y - HALF) * STEP + d[g * 2 + 1]; for (let x = 0; x < SIDE; x++, q++) { const l = (x - HALF) * STEP + d[g * 2], up = k0 * l * l + k1 * l * n + k2 * n * n, dz = f * sk / (t[2] - C[2] - A[2] * l - Bq[2] * n - Nc[2] * up); let px = (C[0] + t[0] + A[0] * l + Bq[0] * n + Nc[0] * up) * dz - sx * sk, py = sy * sk - (C[1] + t[1] + A[1] * l + Bq[1] * n + Nc[1] * up) * dz; px = clamp(px, 0, sw - 1.001); py = clamp(py, 0, sh - 1.001); const X = px | 0, Y = py | 0, fx = px - X, fy = py - Y, k = Y * sw + X, z = (data[k] * (1 - fx) + data[k + 1] * fx) * (1 - fy) + (data[k + sw] * (1 - fx) + data[k + sw + 1] * fx) * fy; I[to + q] = z; m += weight[q] * z; } }
         let s = 0; for (let q = 0; q < PX; q++) s += weight[q] * (I[to + q] - m) ** 2; s = 1 / (Math.sqrt(s) + 2); for (let q = 0; q < PX; q++) mean[q] += I[to + q] = (I[to + q] - m) * s; many++;
       }
-      if (many < 4) { for (let v = 0; v < nv; v++) seen[v * np + i] = 0; continue; } for (let q = 0; q < PX; q++) mean[q] /= many;
+      if (many < enough) { for (let v = 0; v < nv; v++) seen[v * np + i] = 0; continue; } for (let q = 0; q < PX; q++) mean[q] /= many;
       let xx = 0, xy = 0, yy = 0; for (let y = 0, q = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++, q++) { const l = x ? q - 1 : q, r = x < SIDE - 1 ? q + 1 : q, u = y ? q - SIDE : q, c = y < SIDE - 1 ? q + SIDE : q; gx[q] = (mean[r] - mean[l]) / (r - l) / STEP; gy[q] = (mean[c] - mean[u]) / ((c - u) / SIDE) / STEP; xx += weight[q] * gx[q] * gx[q]; xy += weight[q] * gx[q] * gy[q]; yy += weight[q] * gy[q] * gy[q]; }
       const det = xx * yy - xy * xy + 1e-6; h.set([xx, xy, yy], i * 3);
       for (let v = 0; v < nv; v++) { const g = v * np + i; if (!seen[g]) continue; let bx = 0, by = 0, s = 0; for (let q = 0, o = g * PX; q < PX; q++) { const r = I[o + q] - mean[q]; s += weight[q] * r * r; bx -= weight[q] * gx[q] * r; by -= weight[q] * gy[q] * r; } const mx = clamp((yy * bx - xy * by) / det, -2, 2), my = clamp((xx * by - xy * bx) / det, -2, 2); d[g * 2] = clamp(d[g * 2] + mx, -6, 6); d[g * 2 + 1] = clamp(d[g * 2 + 1] + my, -6, 6); last[g] = Math.max(Math.abs(mx), Math.abs(my)); rv[g] = s; }
@@ -170,24 +176,26 @@ export class Refiner {
     // Where each patch was found, in the picture, and how sure that is along the two directions.
     const spot = this.spot = new Float64Array(V * 2), info = this.info = new Float64Array(V * 3), count = new Uint8Array(np), sum = 1 / weight.reduce((m, v) => Math.max(m, v), 0); let used = 0;
     for (let g = 0; g < V; g++) if (seen[g]) { if (rv[g] > 0.5 || last[g] > 0.6) seen[g] = 0; else count[g % np]++; }
-    for (let v = 0; v < nv; v++) { const { R, t, f } = views[v]; for (let i = 0; i < np; i++) { const g = v * np + i; if (!seen[g]) continue; if (count[i] < 4) { seen[g] = 0; continue; } used++;
-      const q = [0, 1, 2].map((r) => at[g * 3 + r] + a[i * 3 + r] * d[g * 2] + b[i * 3 + r] * d[g * 2 + 1]), dz = t[2] - (R[6] * q[0] + R[7] * q[1] + R[8] * q[2]); spot[g * 2] = (R[0] * q[0] + R[1] * q[1] + R[2] * q[2] + t[0]) / dz; spot[g * 2 + 1] = (R[3] * q[0] + R[4] * q[1] + R[5] * q[2] + t[1]) / dz;
+    for (let v = 0; v < nv; v++) { const { R, t, f } = views[v]; for (let i = 0; i < np; i++) { const g = v * np + i; if (!seen[g]) continue; if (count[i] < enough) { seen[g] = 0; continue; } used++;
+      const l = d[g * 2], n = d[g * 2 + 1], up = curve[i * 3] / 2 * l * l + curve[i * 3 + 1] * l * n + curve[i * 3 + 2] / 2 * n * n, q = [0, 1, 2].map((r) => at[g * 3 + r] + a[i * 3 + r] * l + b[i * 3 + r] * n + nor[i * 3 + r] * up), dz = t[2] - (R[6] * q[0] + R[7] * q[1] + R[8] * q[2]); spot[g * 2] = (R[0] * q[0] + R[1] * q[1] + R[2] * q[2] + t[0]) / dz; spot[g * 2 + 1] = (R[3] * q[0] + R[4] * q[1] + R[5] * q[2] + t[1]) / dz;
       const k = sum / Math.max(rv[g], 0.02) / LIKE, A = h[i * 3] * k + 1e-3, B = h[i * 3 + 1] * k, C = h[i * 3 + 2] * k + 1e-3, D = A * C - B * B, a2 = C / D + NOISE ** 2, b2 = -B / D, c2 = A / D + NOISE ** 2, D2 = a2 * c2 - b2 * b2; info.set([c2 / D2, -b2 / D2, a2 / D2], g * 3); } }
-    this.seen = seen; this.used = count.filter((c) => c >= 4).length; this.followed = used / V;
+    this.seen = seen; this.used = count.filter((c) => c >= enough).length; this.followed = used / V;
   }
 
   /** One step for everything at once. photo: use the patches too. */
   step(photo) {
     const { views, Q, B, np, ne, P, F, Ep, habits: { K } } = this, nv = views.length, T = Q + B * nv, A = new Float64Array(T * T), g = new Float64Array(T);
-    for (let i = 0; i < Q; i++) { const q = i < K ? this.prior : 1; A[i * T + i] = q; g[i] = -q * this.x[i]; }
+    for (let i = 0; i < Q; i++) { const q = PLAIN * this.prior; A[i * T + i] = q; g[i] = -q * this.x[i]; }
+    if (this.guess) { const { mu, P } = this.guess, N = mu.length, q = PLAIN * this.prior; for (let i = 0; i < N; i++) { let z = 0; A[i * T + i] = 0; for (let j = 0; j < N; j++) { const h = q * P[i * N + j]; A[i * T + j] += h; z += h * (this.x[j] - mu[j]); } g[i] = -z; } }   // hold the face near the guess, not the average, as tightly as the guess is usually right
     for (let v = 0; v < nv; v++) {
-      const { N, g: h } = this.see(views[v]), o = Q + B * v, J = Q + B; for (let i = 0; i < B; i++) { const r = (o + i) * T; for (let j = 0; j <= i; j++) A[r + o + j] += N[(Q + i) * J + Q + j]; g[o + i] += h[Q + i]; if (i > 5) { A[r + o + i] += 1; g[o + i] -= views[v].e[i - 6]; } }
+      const { N, g: h } = this.see(views[v]), o = Q + B * v, J = Q + B; for (let i = 0; i < B; i++) { const r = (o + i) * T; for (let j = 0; j <= i; j++) A[r + o + j] += N[(Q + i) * J + Q + j]; g[o + i] += h[Q + i]; if (i > 5) { A[r + o + i] += CALM; g[o + i] -= CALM * views[v].e[i - 6]; } }
+      if (this.contours && views[v].probe && views[v].on) this.contours.add(views[v], A, g, T, o);
       if (!views[v].on) continue; for (let i = 0; i < Q; i++) { const r = i * T; for (let j = 0; j <= i; j++) A[r + j] += N[i * J + j]; g[i] += h[i]; } for (let i = 0; i < B; i++) { const r = (o + i) * T; for (let j = 0; j < Q; j++) A[r + j] += N[(Q + i) * J + j]; }
     }
     if (photo) {
-      const { nor, a, b } = this.surface(), { seen, spot, info } = this, SP = new Float64Array(3 * K), res = new Float64Array(nv * 2), Wv = new Float64Array(nv * 3), Dv = new Float64Array(nv * 6), Jv = new Float64Array(nv * 2 * B), on = [];
+      const { nor, a, b } = this.surface(), { seen, spot, info } = this, SP = new Float64Array(3 * K), res = new Float64Array(nv * 2), Wv = new Float64Array(nv * 3), Dv = new Float64Array(nv * 6), Jv = new Float64Array(nv * 2 * B), on = [], enough = this.enough;
       for (let i = 0; i < np; i++) {
-        on.length = 0; for (let v = 0; v < nv; v++) if (seen[v * np + i]) on.push(v); if (on.length < 4) continue; const ni = nor.subarray(i * 3, i * 3 + 3), ai = a.subarray(i * 3, i * 3 + 3), bi = b.subarray(i * 3, i * 3 + 3);
+        on.length = 0; for (let v = 0; v < nv; v++) if (seen[v * np + i]) on.push(v); if (on.length < enough) continue; const ni = nor.subarray(i * 3, i * 3 + 3), ai = a.subarray(i * 3, i * 3 + 3), bi = b.subarray(i * 3, i * 3 + 3);
         for (const v of on) {
           const { R, t, M, e } = views[v], q = [0, 1, 2].map((r) => { let s = P[i * 3 + r] + M[i * 3 + r]; for (let k = 0; k < ne; k++) s += Ep[(i * 3 + r) * ne + k] * e[k]; return s; }), c = [0, 1, 2].map((r) => R[r * 3] * q[0] + R[r * 3 + 1] * q[1] + R[r * 3 + 2] * q[2]), dz = t[2] - c[2], u = (c[0] + t[0]) / dz, w = (c[1] + t[1]) / dz, o = (v * np + i) * 2; res[v * 2] = (spot[o] - u) * dz; res[v * 2 + 1] = (spot[o + 1] - w) * dz;
           const D = Dv.subarray(v * 6, v * 6 + 6); for (let r = 0; r < 3; r++) { D[r] = R[r] + u * R[6 + r]; D[3 + r] = R[3 + r] + w * R[6 + r]; } const J = Jv.subarray(v * 2 * B, (v + 1) * 2 * B); J.set([u * c[1], c[2] - u * c[0], -c[1], 1, 0, -u]); J.set([-c[2] + w * c[1], -w * c[0], c[0], 0, 1, -w], B); for (let k = 0; k < ne; k++) { const x = Ep[i * 3 * ne + k], y = Ep[(i * 3 + 1) * ne + k], z = Ep[(i * 3 + 2) * ne + k]; J[6 + k] = D[0] * x + D[1] * y + D[2] * z; J[B + 6 + k] = D[3] * x + D[4] * y + D[5] * z; }
@@ -221,9 +229,16 @@ export class Refiner {
     for (let i = 0; i < Q; i++) this.x[i] += g[i]; for (let v = 0; v < nv; v++) this.move(views[v], g, Q + B * v);
     const r = views.map((v) => v.rms).sort((a, b) => a - b), most = 2.2 * r[r.length >> 1]; for (const v of views) v.on = views.length < 4 || v.rms < most; return true;
   }
+  /** The second stage, once all the views are in: look at the contours too, and hold the face near a guess at it, if there is one. */
+  finish(contours, guess) { this.contours = contours; this.guess = guess; this.turnsLeft = LAST; }
+  /** What to multiply the face by, to put it back to the usual size. The pictures don't say how big a head is, and the fit drifts. */
+  get scale() {
+    const { F, base, np, x, habits: { K } } = this, n = np * 3, across = (x) => { const c = [0, 0, 0], p = new Float64Array(n); let s = 0; for (let i = 0; i < n; i++) { p[i] = base[i]; if (x) for (let k = 0; k < K; k++) p[i] += F[i * K + k] * x[k]; c[i % 3] += p[i] / np; } for (let i = 0; i < n; i++) s += (p[i] - c[i % 3]) ** 2; return Math.sqrt(s); };
+    return (this.usual ||= across()) / across(x);
+  }
   /** Do the next piece of work. Returns false when there is nothing left to do. */
   work() {
-    if (!this.turnsLeft) return false; const photo = this.views.filter((v) => v.skin).length >= 4; if (!photo && this.turnsLeft > ROUNDS) { this.step(false); if (--this.turnsLeft === ROUNDS) this.turnsLeft = 0; return true; }
+    if (!this.turnsLeft) return false; const photo = this.views.filter((v) => v.skin).length >= 3; if (!photo && this.turnsLeft > ROUNDS) { this.step(false); if (--this.turnsLeft === ROUNDS) this.turnsLeft = 0; return true; }
     if (this.turnsLeft > ROUNDS) this.step(false); else if (photo) { this.follow(); this.step(true); this.step(true); } this.turnsLeft--; return true;
   }
   /** Expected error in mm at some vertices, from the same equations. */
