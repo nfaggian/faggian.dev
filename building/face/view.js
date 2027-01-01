@@ -204,7 +204,7 @@ export class View {
         void main() { vec4 t = look(vAt, 0.0); vec3 N = normalize(vN), V = normalize(-vP); if (!gl_FrontFacing) N = -N;
           // At the hairline, go by whether the picture there looks more like hair or more like skin.
           float a = vShow.x; if (t.a > 0.02) { vec3 h = log(tone + 0.02), c = log(t.rgb + 0.02), k = log(skin + 0.02); float dh = distance(c, h), dk = distance(c, k); a += 0.55 * (dk / (dh + dk + 0.01) - 0.5) * (1.0 - smoothstep(0.8, 1.0, vShow.x)) * smoothstep(0.02, 0.2, vShow.x); }
-          a = smoothstep(0.42, 0.72, a) * mix(0.5, 1.0, smoothstep(0.5, 0.85, vShow.y)) * show;   // the back of the head is a guess until it's seen
+          a = smoothstep(0.42, 0.72, a) * mix(0.65, 1.0, smoothstep(0.5, 0.85, vShow.y)) * show;   // the back of the head is a guess until it's seen
           if (solid > 0.5 ? a < 0.3 : a < 0.01) discard;
           vec3 base = mix(clay * 0.7, t.rgb * 0.6, photo); gl_FragColor = vec4(pow(clamp(shine(base, normalize(vF), N, V), 0.0, 1.0), vec3(1.0 / 2.2)) * a, a); }` })); m.frustumCulled = false; return m; };
     const under = shell({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }); under.renderOrder = 0.5; const top = shell(); top.renderOrder = 0.6; top.material.depthFunc = T.LessEqualDepth; top.material.depthWrite = false;
