@@ -22,7 +22,7 @@
   </header>
 
   <section class="abstract"><h2>Summary</h2>
-    <p>In 2008 we showed how to fit a 3D morphable face model to any number of views by adding each one to a small running total. This paper puts that method in a web page, with a current landmark detector, and finds what limits it. It isn’t the number of views. It’s mostly the detector, which makes the same mistakes in every frame, so they never average out. I make two changes. The first learns those mistakes from rendered people and solves for the part that differs between people. The second follows small patches of skin from view to view and solves for the face, the head poses and the expressions together. On 24 rendered people that weren’t used to build anything, with 24 views each, the average distance to the true surface falls from 1.33 mm with the running total to 0.65 mm, or from 1.45 mm to 0.83 mm without matching the sizes first. A surface for the hair is fitted to outlines in the same way. All of this was tested on rendered people and made-up hairstyles. It hasn’t been measured against scans of real faces.</p></section>
+    <p>In 2008 we showed how to fit a 3D morphable face model to any number of views by adding each one to a small running total. This paper puts that method in a web page, with a current landmark detector, and finds what limits it. It isn’t the number of views. It’s mostly the detector, which makes the same mistakes in every frame, so they never average out. I make two changes. The first learns those mistakes from rendered people and solves for the part that differs between people. The second follows small patches of skin from view to view and solves for the face, the head poses and the expressions together. On 24 rendered people that weren’t used to build anything, with 24 views each, the average distance to the true surface falls from 1.33 mm with the running total to 0.65 mm, or from 1.45 mm to 0.83 mm without matching the sizes first. A surface for the hair is fitted to outlines in the same way. All of this was tested on rendered people and made-up hairstyles. <b>On real faces it isn’t there yet.</b> In a first run against 3D scans of 20 people, the second change made the result worse (section 7). That work is still going on.</p></section>
 
   <h2>1. The problem</h2>
   <p>A 3D morphable model describes a face as an average plus a weighted sum of typical differences [1]. Fitting one to a picture means finding the weights. One picture leaves a lot open, because features that only change depth barely move in a front view. More views close the gap. To be practical, the work mustn’t grow with the number of views, and a view has to be able to leave out the points it can’t see.</p>
@@ -98,9 +98,9 @@
 
   <h2>7. What this doesn’t show</h2>
   <ul>
-    <li><b>Accuracy on real faces.</b> The test people are rendered from the same face model that fits them, plus smooth bumps of much the same kind as the fit’s own. The detector’s habits were learnt from people made the same way, and may not carry over completely to photographs. Real faces have sharper detail, so expect worse.</li>
+    <li><b>Accuracy on real faces.</b> This is the main gap. The test people above are rendered from the same face model that fits them, plus smooth bumps of much the same kind as the fit’s own, and the detector’s habits were learnt from people made the same way. I’ve begun testing on the validation part of the NoW benchmark [9], which has phone photos and 3D scans of 20 people. In the first run, with up to 24 photos of each person and sizes matched, the mean error was 1.50 mm for the average face, 1.34 mm for the running total and 1.68 mm for the finer fit. So the two changes that help on rendered people hurt on real ones. I’m still working out why, and these figures will change.</li>
     <li><b>Glasses, beards and hair in pictures.</b> The rendered people have none. Section 6.3 uses made-up points and is told what’s covered.</li>
-    <li><b>State of the art.</b> The usual test for single photos is the NoW benchmark [9], which has real scans. The best result listed there with sizes matched is a mean of 0.95 mm and a median of 0.76 mm [10]. My numbers use many views and made-up people, so they can’t be set beside it. With 24 views the closer comparison is multi-view stereo, which I haven’t run. The next step is real scans.</li>
+    <li><b>State of the art.</b> The usual test for single photos is the NoW benchmark [9], which has real scans. The best result listed there with sizes matched is a mean of 0.95 mm and a median of 0.76 mm [10]. My numbers use many views and made-up people, so they can’t be set beside it. With 24 views the closer comparison is multi-view stereo, which I haven’t run.</li>
     <li><b>Poor video.</b> Skin matching needs texture. Make-up, skin smoothing by the phone, heavy compression and dim light all take it away, and table 2 only covers blur and noise, and only for the skin matching.</li>
     <li><b>Size.</b> One camera can’t tell a small near face from a large far one. The size it reports rests on two weak cues: perspective, and the way size and shape go together in the model.</li>
   </ul>
@@ -125,6 +125,6 @@
     <li>Intel IoT DevKit. <a href="https://github.com/intel-iot-devkit/sample-videos">Sample videos</a>, head-pose-face-detection-female. CC BY 4.0.</li>
   </ol>
 </main>
-<footer><div class="wrap"><span>© 2027 Nathan Faggian · faggian.dev · All views here are my own.</span><a href="../">Your face in 3D</a></div></footer>
+<footer><div class="wrap"><span>© 2027 Nathan Faggian · faggian.dev · All views here are my own.</span><a href="../">Morphable Models</a></div></footer>
 </body>
 </html>
