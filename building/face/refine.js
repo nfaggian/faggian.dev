@@ -11,6 +11,7 @@
 
 const HALF = 6,
   STEP = 0.75,
+  WIDE = 2, // the spacing in the first rounds, which reaches further. It narrows to STEP by the sixth
   SIDE = 2 * HALF + 1,
   PX = SIDE * SIDE; // a patch: 13 by 13 samples, 0.75 mm apart
 const GAIN = 1; // how much of the detector's expression scores to believe
@@ -607,7 +608,7 @@ export class Refiner {
     return clamp(Math.ceil(this.views.length / 6), 2, 4);
   }
   /** Follow each patch from view to view. */
-  follow() {
+  follow(gap = STEP) {
     const { views, np, P, Ep, ne, weight } = this,
       { nor, a, b } = (this.surf = this.surface()),
       nv = views.length,
@@ -680,9 +681,9 @@ export class Refiner {
           let m = 0;
           const to = g * PX;
           for (let y = 0, q = 0; y < SIDE; y++) {
-            const n = (y - HALF) * STEP + d[g * 2 + 1];
+            const n = (y - HALF) * gap + d[g * 2 + 1];
             for (let x = 0; x < SIDE; x++, q++) {
-              const l = (x - HALF) * STEP + d[g * 2],
+              const l = (x - HALF) * gap + d[g * 2],
                 up = k0 * l * l + k1 * l * n + k2 * n * n,
                 dz = (f * sk) / (t[2] - C[2] - A[2] * l - Bq[2] * n - Nc[2] * up);
               let px = (C[0] + t[0] + A[0] * l + Bq[0] * n + Nc[0] * up) * dz - sx * sk,
@@ -721,8 +722,8 @@ export class Refiner {
               r = x < SIDE - 1 ? q + 1 : q,
               u = y ? q - SIDE : q,
               c = y < SIDE - 1 ? q + SIDE : q;
-            gx[q] = (mean[r] - mean[l]) / (r - l) / STEP;
-            gy[q] = (mean[c] - mean[u]) / ((c - u) / SIDE) / STEP;
+            gx[q] = (mean[r] - mean[l]) / (r - l) / gap;
+            gy[q] = (mean[c] - mean[u]) / ((c - u) / SIDE) / gap;
             xx += weight[q] * gx[q] * gx[q];
             xy += weight[q] * gx[q] * gy[q];
             yy += weight[q] * gy[q] * gy[q];
@@ -1114,7 +1115,7 @@ export class Refiner {
     if (this.turnsLeft > ROUNDS) this.step(false);
     else if (photo) {
       this.tell?.('skin');
-      this.follow();
+      this.follow(STEP + (WIDE - STEP) * clamp((this.turnsLeft - 3) / (ROUNDS - 4), 0, 1));
       this.tell?.('solve');
       this.step(true);
       this.step(true);
