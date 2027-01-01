@@ -96,7 +96,7 @@ const fine = {
   offer(p, speed) {
     if (!fine.worker || fine.seen.length >= 24 || speed > 25 || busy() || fitter.rms > 6) return; const { R, s, t } = fitter.pose, [yaw, tip] = angles(R); if (fine.seen.some((a) => Math.hypot(a[0] - yaw, a[1] - tip) < 7)) return; fine.seen.push([yaw, tip]);
     const r = 112 * s, k = Math.min(1, 2 / s), c = fine.grab, side = c.width = c.height = Math.round(2 * r * k), x0 = Math.round(W / 2 + t[0] - r), y0 = Math.round(H / 2 - t[1] - r), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#888'; g.fillRect(0, 0, side, side); g.drawImage(still, x0, y0, side / k, side / k, 0, 0, side, side);
-    const d = g.getImageData(0, 0, side, side).data, grey = new Uint8Array(side * side), skin = segmenter?.crop ? new Uint8Array(segmenter.data.length / 4) : null; polish.see(p, yaw, tip, [x0, y0, side / k, Math.round(side)]); for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1; if (skin) for (let i = 0; i < skin.length; i++) skin[i] = segmenter.data[i * 4 + 2];
+    const d = g.getImageData(0, 0, side, side).data, grey = new Uint8Array(side * side), skin = segmenter?.crop ? new Uint8Array(segmenter.data.length / 4) : null; polish.see(p, yaw, tip, t, s); for (let i = 0; i < grey.length; i++) grey[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1; if (skin) for (let i = 0; i < skin.length; i++) skin[i] = segmenter.data[i * 4 + 2];
     fine.worker.postMessage({ type: 'view', run: fine.run, p, w: Float32Array.from(raw), f, keep: Float32Array.from(cover), skin: { grey, w: side, h: side, x: x0 + 0.5 / k - W / 2, y: H / 2 - y0 - 0.5 / k, k, sigma: 2.6 * s * k }, mask: skin && { skin, kinds: segmenter.kinds.slice(), crop: [...segmenter.crop], W, H } }, [grey.buffer]);
   },
   /** A better face has arrived. */
@@ -109,18 +109,18 @@ const fine = {
 const polish = {
   worker: null, faces: [], id: 0, sheets: [448, 224, 112].map((n) => Object.assign(document.createElement('canvas'), { width: n, height: n })),
   /** Keep a small copy of the face from each view. Start fetching the network once there are a few, so it's there in time. */
-  see(p, yaw, tip, [x, y, wide, px]) {
-    const c = document.createElement('canvas'), side = c.width = c.height = Math.min(360, px); c.getContext('2d').drawImage(still, x, y, wide, wide, 0, 0, side, side);
-    polish.faces.push({ off: Math.hypot(yaw, tip), yaw, data: cut(still, p, fitter.index, polish.sheets), picture: c, x: x - W / 2, y: H / 2 - y, wide }); if (polish.faces.length === 3) polish.wake(); },
+  see(p, yaw, tip, t, s) {
+    const c = document.createElement('canvas'), k = Math.min(1, 720 / Math.max(W, H)); c.width = Math.round(W * k); c.height = Math.round(H * k); c.getContext('2d').drawImage(still, 0, 0, c.width, c.height);
+    polish.faces.push({ off: Math.hypot(yaw, tip), yaw, tip, data: cut(still, p, fitter.index, polish.sheets), picture: c, k, W, H, x: t[0], y: t[1], s }); polish.row(); if (polish.faces.length === 3) polish.wake(); },
   wake() {
     if (polish.worker || polish.broken) return; const w = polish.worker = new Worker(new URL('./guess.js', import.meta.url), { type: 'module', name: 'guess' }), give = (why) => { console.warn('No guess:', why); polish.broken = true; polish.close(); polish.tell?.({ failed: true }); };
     w.onerror = (e) => give(e.message); w.onmessage = ({ data }) => { if (data.failed) give(data.failed); else { if (data.progress !== undefined) polish.loaded = data.progress; polish.tell?.(data); } }; w.postMessage({});
   },
   close() { polish.worker?.terminate(); polish.worker = null; },
-  stop() { polish.id++; polish.faces = []; polish.rounds = []; polish.at = -1; polish.tell = null; $('moved').hidden = $('compare').hidden = $('rounds').hidden = true; delete $('stage').dataset.edges; polish.part = 0; polish.text = ''; polish.close(); },
+  stop() { polish.id++; polish.faces = []; polish.rounds = []; polish.at = -1; polish.tell = null; $('moved').hidden = $('rounds').hidden = true; delete $('stage').dataset.edges; polish.row(); polish.part = 0; polish.text = ''; polish.close(); },
   get able() { return !person && fine.worker && fitter.views.length && fine.seen.length > 2; },
   async start() {
-    const id = ++polish.id; polish.rounds = []; $('compare').hidden = $('moved').hidden = $('rounds').hidden = true; polish.bar(0, 'Starting…'); const on = () => id === polish.id;
+    const id = ++polish.id; polish.rounds = []; $('moved').hidden = $('rounds').hidden = true; polish.bar(0, 'Starting…'); const on = () => id === polish.id;
     polish.first = { x: Float64Array.from({ length: fine.habits.K }, (_, i) => fitter.alpha[i] || 0), scale: 1, soft: verts.localGoal.slice(), marks: fitter.d.slice(), left: 0 };   // stage one's face, as it was left
     polish.wake(); const faces = [...polish.faces].sort((a, b) => a.off - b.off).slice(0, 8).map((v) => v.data);
     const guess = polish.worker ? await new Promise((done) => {
@@ -133,21 +133,40 @@ const polish = {
   doing({ doing, left, last }) { const n = last - left + 1; polish.bar(0.3 + 0.7 * (n - 1) / last, `Round ${n} of ${last}: ${doing === 'skin' ? 'following your skin' : 'matching edges and light, and solving'}`); },
   /** One more round is done. The first message comes before any, with the edges for stage one's face. */
   step(d) {
-    const n = d.last - d.left, { rounds } = polish; if (!rounds.length) { const s = polish.first; polish.pick = polish.best(d); rounds.push({ ...s, edges: d.edges, gap: d.gap }); polish.see2(0); return; }
+    const n = d.last - d.left, { rounds } = polish; if (!rounds.length) { const s = polish.first; rounds.push({ ...s, edges: d.edges, gap: d.gap }); polish.choose(polish.best(d)); polish.see2(0); return; }
     const again = $('rounds').hidden === false; if (again) { rounds.pop(); } d.moved = polish.gap(polish.face(rounds[rounds.length - 1]), polish.face(d)); rounds.push(d); polish.see2(rounds.length - 1); if (d.left) return;
     polish.bar(1, 'Refined'); const all = polish.gap(polish.face(rounds[0]), polish.face(d)); $('moved').textContent = `Stage two moved your skin in or out by ${all[0].toFixed(1)} mm on average, and ${all[1].toFixed(1)} mm at most.${polish.guessed ? '' : ' The face network didn’t load, so this did without its guess.'}`;
-    $('round').max = rounds.length - 1; $('moved').hidden = $('compare').hidden = $('rounds').hidden = false; say(''); polish.go(rounds.length - 1);
+    $('round').max = rounds.length - 1; $('moved').hidden = $('rounds').hidden = false; say(''); polish.go(rounds.length - 1);
   },
   /** The photo to start on: turned enough to show the edge of a cheek, with plenty of edges found. */
-  best({ edges }) { let b = 0, top = -1; edges.forEach((e, i) => { if (!e) return; let n = 0; for (let k = 2; k < e.length; k += 4) if (e[k] === e[k]) n++; const q = n * (1 - Math.abs(Math.abs(polish.faces[i]?.yaw ?? 90) - 30) / 90); if (q > top) { top = q; b = i; } }); return b; },
+  best({ edges }) { let b = 0, top = -1; const slots = polish.slots(); edges.forEach((e, i) => { if (!e || !slots.includes(i)) return; let n = 0; for (let k = 2; k < e.length; k += 4) if (e[k] === e[k]) n++; const q = n * (1 - Math.abs(Math.abs(polish.faces[i]?.yaw ?? 90) - 30) / 90); if (q > top) { top = q; b = i; } }); return b; },
   /** Show the face as it was after a round, with the edges in the photo. */
-  see2(k) { const d = polish.rounds[k]; polish.at = k; fine.show(d); $('stage').dataset.edges = ''; polish.draw(); },
+  see2(k) { const d = polish.rounds[k]; polish.at = k; fine.show(d); stage.dataset.edges = ''; polish.draw(); },
   go(k) {
-    const { rounds } = polish, d = rounds[k], end = rounds.length - 1; $('round').value = k; $('round-name').textContent = k === 0 ? 'After stage one' : `Round ${k} of ${end}`; $('round-says').textContent = `${k ? `Moved ${d.moved[0].toFixed(2)} mm. ` : ''}Edges ${d.gap.toFixed(1)} mm apart`; for (const r of document.querySelectorAll('[name=stage2]')) r.checked = r.value === (k === 0 ? 'before' : k === end ? 'after' : ''); polish.see2(k);
+    const { rounds } = polish, d = rounds[k], end = rounds.length - 1; $('round').value = k; $('round-says').textContent = `${k ? `Round ${k} of ${end}. Moved ${d.moved[0].toFixed(2)} mm` : 'Before round 1'}. Edges ${d.gap.toFixed(1)} mm apart`; $('first').setAttribute('aria-pressed', k === 0); $('last').setAttribute('aria-pressed', k === end); polish.see2(k);
+  },
+  /** Which photo goes in each small view: the one turned furthest to each side, and one about half way. -1 where there isn't one yet. */
+  slots() {
+    const out = [-1, -1, -1, -1]; for (const [sign, far, half] of [[1, 0, 1], [-1, 3, 2]]) {
+      const turn = polish.faces.map((v, i) => [v.yaw * sign, i]).filter(([a]) => a > 12).sort((a, b) => b[0] - a[0]); if (turn.length && (turn[0][0] >= 40 || turn[turn.length - 1][0] < turn[0][0] - 10)) out[far] = turn.shift()[1];
+      const near = turn.sort((a, b) => Math.abs(a[0] - 30) - Math.abs(b[0] - 30))[0]; if (near) out[half] = near[1]; }
+    return out;
+  },
+  /** Show one photo large, and turn the head to match it. */
+  choose(i) { polish.pick = i; const v = polish.faces[i]; if (v) { spin = 0; view.offset = [v.yaw * Math.PI / 180, v.tip * Math.PI / 180]; } },
+  /** The row of small views under the camera. */
+  row() {
+    const slots = polish.slots(), edges = polish.rounds?.[polish.at]?.edges; [...$('photos').children].forEach((b, n) => {
+      const i = slots[n], v = polish.faces[i], [c, name] = b.children; b.disabled = !v || !edges; b.setAttribute('aria-pressed', !!edges && i === polish.pick); name.textContent = v ? `${n < 2 ? 'Left' : 'Right'} ${Math.round(Math.abs(v.yaw))}°` : ['Left side', 'Half left', 'Half right', 'Right side'][n]; if (v) polish.paint(c, v, edges?.[i]); else c.width = 0; });
   },
   draw() {
-    const d = polish.rounds[polish.at], v = polish.faces[polish.pick], e = d?.edges?.[polish.pick], c = $('seen'); if (!v || mode !== 'frozen') return; const dpr = Math.min(2, devicePixelRatio || 1), w = c.width = Math.round(c.clientWidth * dpr), h = c.height = Math.round(c.clientHeight * dpr), g = c.getContext('2d'); if (!w) return;
-    const k = Math.min(w, h) / v.wide, ox = (w - v.wide * k) / 2, oy = (h - v.wide * k) / 2, X = (x) => (x - v.x) * k + ox, Y = (y) => (v.y - y) * k + oy, r = Math.max(1.6, w / 190); g.drawImage(v.picture, ox, oy, v.wide * k, v.wide * k); $('left-label').textContent = `Photo ${polish.pick + 1} of ${polish.faces.length}`; if (!e) return;
+    const v = polish.faces[polish.pick]; polish.row(); if (!v || mode !== 'frozen') return; polish.paint(seen, v, polish.rounds[polish.at]?.edges?.[polish.pick]); $('left-label').textContent = `Your photo, ${Math.round(Math.abs(v.yaw))}° ${v.yaw > 0 ? 'left' : 'right'}`;
+  },
+  /** Draw the part of a photo with the whole head in it, and its edges: lines join the model's to the photo's. */
+  paint(c, v, e) {
+    const dpr = Math.min(2, devicePixelRatio || 1), w = c.width = Math.round(c.clientWidth * dpr), h = c.height = Math.round(c.clientHeight * dpr), g = c.getContext('2d'); if (!w || !h) return;
+    const tall = Math.min(310 * v.s, v.H), k = h / tall, wide = w / k, x0 = wide > v.W ? (v.W - wide) / 2 : Math.min(v.W - wide, Math.max(0, v.W / 2 + v.x - wide / 2)), y0 = Math.min(v.H - tall, Math.max(0, v.H / 2 - v.y - 18 * v.s - tall / 2)), X = (x) => (x + v.W / 2 - x0) * k, Y = (y) => (v.H / 2 - y - y0) * k, r = Math.max(0.8 * dpr, h / 210);
+    g.drawImage(v.picture, x0 * v.k, y0 * v.k, wide * v.k, tall * v.k, 0, 0, w, h); if (!e) return;
     g.lineWidth = r * 0.7; g.strokeStyle = '#fff'; g.beginPath(); for (let i = 0; i < e.length; i += 4) if (e[i + 2] === e[i + 2]) { g.moveTo(X(e[i]), Y(e[i + 1])); g.lineTo(X(e[i + 2]), Y(e[i + 3])); } g.stroke();
     for (const [o, colour] of [[0, '#ffb020'], [2, '#3d8bff']]) { g.fillStyle = colour; g.beginPath(); for (let i = 0; i < e.length; i += 4) if (e[i + 2] === e[i + 2]) { const x = X(e[i + o]), y = Y(e[i + o + 1]); g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); } g.fill(); }
   },
@@ -160,13 +179,14 @@ const polish = {
   },
   face({ x, scale, soft }) { model.setIdentity(x.subarray(0, model.nid)); const v = Float32Array.from(model.neutral, (c, i) => (c + soft[i]) * scale); model.setIdentity(shown); return v; },
   bar(part, text) { polish.part = part; polish.text = text; stages(); },
-  flip(after) { polish.go(after ? polish.rounds.length - 1 : 0); },
 };
-document.querySelectorAll('[name=stage2]').forEach((r) => r.addEventListener('change', () => polish.flip(r.value === 'after')));
+$('first').addEventListener('click', () => polish.go(0)); $('last').addEventListener('click', () => polish.go(polish.rounds.length - 1));
 
 $('round').addEventListener('input', () => polish.go(+$('round').value));
-$('next-photo').addEventListener('click', () => { polish.pick = (polish.pick + 1) % polish.faces.length; polish.draw(); });
+[...$('photos').children].forEach((b, n) => b.addEventListener('click', () => { polish.choose(polish.slots()[n]); polish.draw(); }));
+addEventListener('resize', () => polish.draw());
 const narrow = matchMedia('(max-width: 700px)');
+const place = () => (narrow.matches ? document.querySelector('.panel') : document.querySelector('.cam')).append($('reads')); narrow.addEventListener('change', place); place();   // on a phone the readings go under the demo
 /** Which stage is running, and how far along it is. */
 function stages() {
   const one = mode !== 'frozen', n = fitter?.views.length || 0, done = !one && polish.part === 1, put = (k, now, over, part, text) => {
@@ -254,10 +274,12 @@ function learn() {
   }
 }
 function settled() { field.carry(fitter.d, 3, verts.localGoal); field.error(verts.errGoal); heat(); }
+/** 1 on the head, fading to 0 down the neck, which nothing measures. */
+const onHead = (y, z) => { const u = Math.min(1, Math.max(0, (y + 72 + 0.45 * Math.max(-60, Math.min(z, 75))) / 20)); return u * u * (3 - 2 * u); };
 /** The heat maps: how far the face is from the average one, outwards or inwards, and how far off it is or may be. */
 function heat() {
   model.setIdentity(goal); const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale), { mean } = model, n = verts.normal; model.setIdentity(shown);
-  for (let i = 0, j = 0; i < model.nv; i++, j += 3) verts.apart[i] = (v[j] - mean[j]) * n[j] + (v[j + 1] - mean[j + 1]) * n[j + 1] + (v[j + 2] - mean[j + 2]) * n[j + 2];
+  for (let i = 0, j = 0; i < model.nv; i++, j += 3) verts.apart[i] = (v[j] - mean[j]) * n[j] + (v[j + 1] - mean[j + 1]) * n[j + 1] + (v[j + 2] - mean[j + 2]) * n[j + 2], verts.apart[i] *= onHead(mean[j + 1], mean[j + 2]);
   view.setHeat(verts.apart, person && truth ? gaps(v, truth, verts.off) : verts.errGoal);
 }
 
@@ -358,7 +380,7 @@ function drawSeen(p, R) {
 
 function drawMap() {
   const c = map.getContext('2d'), n = map.width, m = n / 2, k = m / 62; c.clearRect(0, 0, n, n);
-  c.strokeStyle = css('--line'); c.lineWidth = 2;
+  c.strokeStyle = css('--edge'); c.lineWidth = 2;
   for (const r of [20, 40, 60]) { c.beginPath(); c.arc(m, m, r * k, 0, 7); c.stroke(); }
   // The video is mirrored, so the map is too: turn to your left and the marker goes left.
   const at = ([y, x]) => [m - y * k, m + x * k];
