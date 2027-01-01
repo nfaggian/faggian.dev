@@ -55,16 +55,16 @@ projects:
     stack: JavaScript · three.js · MediaPipe
     summary: "Turn your head in front of a webcam and a 3D model of your face takes shape in the browser. It uses a method from my PhD research at Monash, which adds up what each new view says about the shape of a face. The video never leaves your device, and there's a made-up face to try if you'd rather not use a camera."
     image:
-      src: /building/img/face-demo.webp
+      src: /building/img/face-demo-2.webp
       width: 1600
-      height: 1010
-      alt: "The demo with a made-up person in front of the camera. On the left is the camera picture, a short-haired person looking to one side, with green landmark dots on the face. On the right is the 3D head the demo has built, with skin and hair, then four side views of it, then heat maps of how far it is from the average face and how far off it might be."
-      caption: "Left: the camera picture, here of a made-up person, with the landmarks in green. Right: the 3D head built from it, seen from the front and the sides."
+      height: 646
+      alt: "The demo after both stages, with me in front of the camera. On the left is a camera picture of me looking to one side, with orange and blue dots along the edge of the face and nose, and four smaller pictures from other angles. On the right is the 3D head the demo built, with skin and hair, and four side views of it."
+      caption: "Left: me at the webcam, with the model's edge in orange and the photo's edge in blue. Right: the 3D head built from the views, seen from the front and the sides."
     steps:
       - step: spec
         text: "The brief was short: a 3D face from a webcam, built on my PhD research. The method was already written down, equations included, in a paper from 2008."
       - step: check
-        text: "The fit is tested on 24 rendered people whose true shape is known, through the real landmark detector. The average error is 0.65 mm with the sizes matched and 0.83 mm without. Real faces are harder. The first tests against 3D scans came out well over 1 mm, and I'm working on that."
+        text: "The first tests were on made-up people, and looked better than they should have. On photos of ten scanned people who weren't used for tuning, the version I tested was 1.03 mm from the scans on average with up to 24 photos each, and the average face was 1.62 mm."
     note: "The landmark detector and the face model are modern and come from Google and the University of Southern California. The demo page says which parts are which."
     links:
       - label: Try it
