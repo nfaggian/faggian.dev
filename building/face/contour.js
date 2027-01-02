@@ -226,7 +226,7 @@ export class Contours {
         rb = this.rowsOf(p.b),
         m = 1 - p.s,
         k = p.s,
-        { u, w, dz, nx, ny } = p,
+        { u, w, nx, ny } = p,
         d = [0, 1, 2].map((q) => nx * (R[q] + u * R[6 + q]) + ny * (R[3 + q] + w * R[6 + q]));
       for (let q = 0; q < K; q++)
         h[q] =

@@ -627,7 +627,6 @@ export class Look {
     // how each vertex's normal turns with the face, on the face without expression (the expressions here are slight)
     const N = C.normals(base),
       Nx = this.Nx,
-      rows = this.rows,
       dn = new Float64Array(3 * K),
       rr = (v) => C.rowsOf(v);
     for (let i = 0; i < m; i++) {

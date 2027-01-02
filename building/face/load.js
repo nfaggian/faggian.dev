@@ -1,9 +1,9 @@
 // Downloads with progress and second tries, for phones on patchy connections.
 const at = (p) => new URL(p, import.meta.url).href;
-// Bytes once unpacked, to show how far along the download is.
+// The size of each file in bytes, to show how far along the download is.
 export const SIZE = {
   'model.bin.gz': 3257159,
-  'habits.bin.gz': 277554,
+  'habits.bin.gz': 284221,
   'lib/vision_wasm_internal.wasm': 13793926,
   'lib/face_landmarker.task': 3758596,
   'lib/selfie_multiclass.tflite': 8284944,
