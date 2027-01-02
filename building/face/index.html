@@ -139,7 +139,7 @@
     <p>The poses are unknowns here, so the problem isn’t linear any more. It’s solved in rounds, and the cost grows with the number of views. That’s the price of better evidence.</p>
 
     <h2>How close does it get?</h2>
-    <p>The <a href="https://now.is.tue.mpg.de">NoW benchmark</a> has photos of people who have also been 3D scanned. I chose the settings on ten of them and put ten others aside. On the ten I tuned on, the version running on this page is 0.96 mm off on average with 4 photos, and 0.87 mm with 8.</p>
+    <p>The <a href="https://now.is.tue.mpg.de">NoW benchmark</a> has photos of people who have also been 3D scanned. I chose the settings on ten of them and put ten others aside. On the ten I tuned on, the version running on this page is 0.96 mm off on average with 4 photos, and 0.87 mm with 8. There’s also <a href="#offline">an offline version</a> that gets 0.75 and 0.71 on the same people, with help from a network that’s too big for a web page.</p>
     <p>The ten I put aside are a better guide to a new face. This table is for them, and it’s from an earlier version. Since then I’ve added the light, started the skin patches wider, and learnt the recognition guess and the detector’s corrections again. I haven’t scored these ten people again, because they’ve been used twice already.</p>
     <div class="scroll"><table><thead><tr><th scope="col">Photos of each person</th><th scope="col">4</th><th scope="col">8</th><th scope="col">up to 24</th></tr></thead><tbody><tr><th scope="row">The average face</th><td>1.62</td><td>1.62</td><td>1.62</td></tr><tr><th scope="row">Shape-Update, from 2008</th><td>1.52</td><td>1.49</td><td>1.46</td></tr><tr><th scope="row">Stage two, earlier version</th><td>1.24</td><td>1.13</td><td>1.03</td></tr></tbody></table></div>
     <p class="small">Average distance to the scan in mm, after lining the two up and matching their size.</p>
@@ -752,8 +752,465 @@ z
 </defs>
 </svg><!-- end --><figcaption>Each part added in turn, on the ten people I tuned on. Bars are one standard error.</figcaption></figure>
     <p>Skin does most of the work, and contours help a little. I can’t show that the recognition guess or the light helps on real photos. I also tried giving the fit the true points and the true head poses from the scans, and that hardly changed the answer. The fit has been taught not to trust its evidence very far, so its prior holds it back even when the evidence is right. When I gave it true inputs, kept only the points and the prior, and told it to trust the points 20 times more, it got to 0.49 mm with 4 photos and 0.42 mm with 8. So I think the next step is evidence good enough to trust.</p>
-    <p>Google released a much bigger system for this in December, called <a href="https://google.github.io/GNM/prediction/index.html">GNM</a>, so I ran it on the same photos of the ten people I tuned on. It’s better than mine. With 4 photos it gets 0.82 mm and mine got 0.95 in the same test. With 8 it’s 0.80 against 0.88, which is too close to call. That was just before I learnt the detector’s corrections again, which is why mine aren’t quite the numbers I gave above. When I start stage two from GNM’s face instead of my own guess, the two together get 0.76 and 0.71. I chose how far to trust GNM on those same ten people, so a fresh test could come out worse. It also needs a 1.6 GB network to find the points, so it isn’t in this demo. The small version that would fit made no clear difference.</p>
     <p>I got this wrong the first time. On made-up people the second fit was 0.65 mm off, and I thought it was nearly done. On real photos it was 1.68 mm off, which is worse than the average face. The made-up people came from the same model that fits them, and I’d tuned it to them. The paper has that story, and a list of what I tried that didn’t help.</p>
+
+    <h2 id="offline">The offline version</h2>
+    <p>This page has to fit in a browser. So I also made a version that doesn’t. It’s a Python program you run on your own computer, and it borrows from <a href="https://google.github.io/GNM/prediction/index.html">GNM</a>, a much bigger system that Google released in December. It’s slower, and it’s closer to the scans.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">Photos of each person</th><th scope="col">4</th><th scope="col">8</th></tr></thead><tbody><tr><th scope="row">This page</th><td>0.94</td><td>0.87</td></tr><tr><th scope="row">GNM by itself</th><td>0.82</td><td>0.80</td></tr><tr><th scope="row">Offline version</th><td>0.75</td><td>0.71</td></tr></tbody></table></div>
+    <p class="small">Average distance to the scan in mm, on the ten people I tuned on. This page’s row is from before I last learnt the detector’s corrections, which is why it isn’t quite the 0.96 and 0.87 above.</p>
+    <p>The steps are the same ones as in the chart. Shape-Update still looks at every view, and stage two still uses skin, contours and light. Three things change:</p>
+    <div class="scroll"><table class="words"><thead><tr><th scope="col"></th><th scope="col">This page</th><th scope="col">Offline</th></tr></thead><tbody><tr><th scope="row">Points</th><td>260 from MediaPipe</td><td>Those, and up to 729 from GNM</td></tr><tr><th scope="row">Stage two’s first guess</th><td>From a network that recognises people</td><td>The face GNM fits to its own points</td></tr><tr><th scope="row">A photo with no face found</th><td>Left out</td><td>Looked at again, closer up</td></tr><tr><th scope="row">Size of the networks</th><td>22 MB</td><td>1.7 GB more</td></tr></tbody></table></div>
+    <p><b>Why it’s closer.</b> Most of it is the first guess. Stage two doesn’t trust its evidence very far, so where it starts matters a lot. With GNM’s face as the guess and none of its points in stage two, it’s already at 0.79 and 0.73 mm. The points take off another 0.03 mm with 4 photos, and with 8 I can’t tell. The page’s guess comes from 128 numbers that were meant for telling people apart, and they don’t say much about shape. GNM’s comes from hundreds of good points in every photo. It does need the big network. With GNM’s small one, which would fit on a page, I couldn’t measure a gain.</p>
+    <p><b>Where it’s closer.</b> Everywhere on the face, but the chin, jaw and forehead gain the most and the eyes the least.</p>
+    <figure class="pic"><img src="paper/map.webp" width="1560" height="458" loading="lazy" alt="Two pairs of grey heads, each from the front and from the side, coloured by error from pale at 0.4 mm to dark brown at 1.4. The web version&#x27;s method is orange over most of the face and dark at the chin, the jaw and in front of the ears. The offline version is pale over most of it, with the chin and the corners of the mouth darker."><figcaption>The average error over the face with 4 photos, drawn on the average face. This page’s method is on the left and the offline version is on the right. Each point is an average over at least eight people.</figcaption></figure>
+    <figure class="pic"><!-- chart: where --><svg class="plot" viewBox="0 0 232.31 165.28" role="img" aria-label="Two dot charts of mean error by part of the face, with 4 and 8 photos. The offline version is closer on every part. The chin and jaw gain most with 4 photos, from 1.33 to 0.95 mm, and the eyes least, from 0.92 to 0.76.">
+<g>
+<g>
+<g>
+<path d="M 76.70 137.13 
+L 149.78 137.13 
+L 149.78 31.8 
+L 76.70 31.8 
+L 76.70 137.13 
+z
+" style="fill: none"/>
+</g>
+<g>
+<g>
+<g>
+<path d="M 80.23 137.13 
+L 80.23 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="80.23" y="149.77" transform="rotate(-0 80.23 149.77)">0.6</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 97.83 137.13 
+L 97.83 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="97.83" y="149.77" transform="rotate(-0 97.83 149.77)">0.8</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 115.44 137.13 
+L 115.44 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="115.44" y="149.77" transform="rotate(-0 115.44 149.77)">1.0</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 133.05 137.13 
+L 133.05 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="133.05" y="149.77" transform="rotate(-0 133.05 149.77)">1.2</text>
+</g>
+</g>
+</g>
+<g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="131.05" transform="rotate(-0 72.70 131.05)">Eyes</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="113.5" transform="rotate(-0 72.70 113.5)">Mouth</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="95.94" transform="rotate(-0 72.70 95.94)">Cheeks and sides</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="78.38" transform="rotate(-0 72.70 78.38)">Nose</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="60.83" transform="rotate(-0 72.70 60.83)">Forehead and brows</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="43.27" transform="rotate(-0 72.70 43.27)">Chin and jaw</text>
+</g>
+</g>
+</g>
+<g>
+<path d="M 93.96 128.35 
+L 108.22 128.35 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 99.68 110.80 
+L 117.55 110.80 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 90.44 93.24 
+L 112.62 93.24 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 88.94 75.69 
+L 114.21 75.69 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 84.54 58.13 
+L 114.12 58.13 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 111.13 40.57 
+L 144.05 40.57 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g/>
+<g>
+<path d="M 76.70 137.13 
+L 149.78 137.13 
+" style="fill: none; stroke: var(--f-axis); stroke-width: 0.7; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g class="tip"><title>Eyes, 4 photos, web’s method: 0.92 mm</title>
+<defs>
+<path id="where-m0d9c006a24" d="M 0 2.8 
+C 0.74 2.8 1.45 2.50 1.97 1.97 
+C 2.50 1.45 2.8 0.74 2.8 0 
+C 2.8 -0.74 2.50 -1.45 1.97 -1.97 
+C 1.45 -2.50 0.74 -2.8 0 -2.8 
+C -0.74 -2.8 -1.45 -2.50 -1.97 -1.97 
+C -2.50 -1.45 -2.8 -0.74 -2.8 0 
+C -2.8 0.74 -2.50 1.45 -1.97 1.97 
+C -1.45 2.50 -0.74 2.8 0 2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 0.8"/>
+</defs>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="108.22" y="128.35" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Eyes, 4 photos, offline: 0.76 mm</title>
+<defs>
+<path id="where-m84b1d67826" d="M -2.8 2.8 
+L 2.8 2.8 
+L 2.8 -2.8 
+L -2.8 -2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="93.96" y="128.35" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 4 photos, web’s method: 1.02 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="117.55" y="110.80" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 4 photos, offline: 0.82 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="99.68" y="110.80" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 4 photos, web’s method: 0.97 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="112.62" y="93.24" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 4 photos, offline: 0.72 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="90.44" y="93.24" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 4 photos, web’s method: 0.99 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="114.21" y="75.69" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 4 photos, offline: 0.70 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="88.94" y="75.69" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 4 photos, web’s method: 0.98 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="114.12" y="58.13" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 4 photos, offline: 0.65 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="84.54" y="58.13" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 4 photos, web’s method: 1.32 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="144.05" y="40.57" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 4 photos, offline: 0.95 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="111.13" y="40.57" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 8.5px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="76.70" y="26.8" transform="rotate(-0 76.70 26.8)">4 photos</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 157.08 137.13 
+L 230.15 137.13 
+L 230.15 31.8 
+L 157.08 31.8 
+L 157.08 137.13 
+z
+" style="fill: none"/>
+</g>
+<g>
+<g>
+<g>
+<path d="M 160.60 137.13 
+L 160.60 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="160.60" y="149.77" transform="rotate(-0 160.60 149.77)">0.6</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 178.21 137.13 
+L 178.21 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="178.21" y="149.77" transform="rotate(-0 178.21 149.77)">0.8</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 195.82 137.13 
+L 195.82 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="195.82" y="149.77" transform="rotate(-0 195.82 149.77)">1.0</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 213.43 137.13 
+L 213.43 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="213.43" y="149.77" transform="rotate(-0 213.43 149.77)">1.2</text>
+</g>
+</g>
+</g>
+<g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+</g>
+<g>
+<path d="M 170.38 128.35 
+L 184.11 128.35 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 179.27 110.80 
+L 200.49 110.80 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 167.65 93.24 
+L 182.17 93.24 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 166.86 75.69 
+L 186.40 75.69 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 163.60 58.13 
+L 186.05 58.13 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 188.60 40.57 
+L 212.28 40.57 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 157.08 137.13 
+L 230.15 137.13 
+" style="fill: none; stroke: var(--f-axis); stroke-width: 0.7; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g class="tip"><title>Eyes, 8 photos, web’s method: 0.87 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="184.11" y="128.35" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Eyes, 8 photos, offline: 0.71 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="170.38" y="128.35" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 8 photos, web’s method: 1.05 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="200.49" y="110.80" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 8 photos, offline: 0.81 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="179.27" y="110.80" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 8 photos, web’s method: 0.84 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="182.17" y="93.24" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 8 photos, offline: 0.68 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="167.65" y="93.24" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 8 photos, web’s method: 0.89 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="186.40" y="75.69" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 8 photos, offline: 0.67 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="166.86" y="75.69" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 8 photos, web’s method: 0.89 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="186.05" y="58.13" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 8 photos, offline: 0.63 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="163.60" y="58.13" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 8 photos, web’s method: 1.19 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="212.28" y="40.57" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 8 photos, offline: 0.92 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="188.60" y="40.57" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 8.5px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="157.08" y="26.8" transform="rotate(-0 157.08 26.8)">8 photos</text>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="154.91" y="160.88" transform="rotate(-0 154.91 160.88)">Mean error, mm</text>
+</g>
+<g>
+<g>
+<defs>
+<path id="where-m63a44f05a5" d="M 0 2.8 
+C 0.74 2.8 1.45 2.50 1.97 1.97 
+C 2.50 1.45 2.8 0.74 2.8 0 
+C 2.8 -0.74 2.50 -1.45 1.97 -1.97 
+C 1.45 -2.50 0.74 -2.8 0 -2.8 
+C -0.74 -2.8 -1.45 -2.50 -1.97 -1.97 
+C -2.50 -1.45 -2.8 -0.74 -2.8 0 
+C -2.8 0.74 -2.50 1.45 -1.97 1.97 
+C -1.45 2.50 -0.74 2.8 0 2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2"/>
+</defs>
+<g>
+<use xlink:href="#where-m63a44f05a5" x="79.73" y="10.17" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="86.19" y="12.83" transform="rotate(-0 86.19 12.83)">Web’s method</text>
+</g>
+<g>
+<defs>
+<path id="where-m26bce5b799" d="M -2.8 2.8 
+L 2.8 2.8 
+L 2.8 -2.8 
+L -2.8 -2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</defs>
+<g>
+<use xlink:href="#where-m26bce5b799" x="151.35" y="10.17" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="157.81" y="12.83" transform="rotate(-0 157.81 12.83)">Offline</text>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="where-pb0b2388913">
+<rect x="76.70" y="31.8" width="73.07" height="105.33"/>
+</clipPath>
+<clipPath id="where-p2d0322b13c">
+<rect x="157.08" y="31.8" width="73.07" height="105.33"/>
+</clipPath>
+</defs>
+</svg><!-- end --><figcaption>The same thing by part of the face. For this I ran the Python program twice, with GNM and without it. Without it, it’s this page’s method but not this page’s code, and it does a bit worse than the page does, so these gaps are bigger than the ones in the table.</figcaption></figure>
+    <p>Those are also the places where the page’s own points are weakest. There’s one for every 5 square centimetres of chin and jaw, and one for every square centimetre of mouth. And on the chin and forehead they slide the most over the skin as the head turns. I think that’s the reason, but I haven’t proved it.</p>
+    <p><b>On which photos.</b> MediaPipe found no face in 24 of the 128 photos, mostly side views, and the offline version gets 15 of those back. That hardly changes the average. It matters when there are only a few photos, because stage two needs three.</p>
+    <p>I chose two of its settings on these same ten people, and I haven’t scored it on the ten I put aside, so a new face could come out worse. It takes about a minute for a turn of the head on a fast Mac. <a href="https://github.com/nfaggian/face.faggian.dev#the-offline-version">The code and how to run it</a> are on GitHub, and your photos stay on your computer there too.</p>
 
     <h2>Hair</h2>
     <p>The face model is bald, so hair gets a surface of its own, outside the scalp. For each of about 11,000 directions round the head, it holds how far out the hair goes. These are the steps:</p>

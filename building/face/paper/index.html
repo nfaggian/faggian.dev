@@ -21,7 +21,7 @@
     <p class="small">This builds on <a href="https://doi.org/10.1109/AFGR.2008.4813340">3D Morphable Model fitting from multiple views</a>, which I wrote with Andrew Paplinski and Jamie Sherrah in 2008. It hasn’t been peer reviewed. The PDF is the same text, laid out for printing.</p>
   </header>
   <section class="abstract"><h2>Abstract</h2>
-<p>In 2008 we showed that a 3D morphable face model can be fitted to any number of views by adding each view to two sums of fixed size. We return to that method with a current landmark detector, run it live in a web browser, and ask what limits it. A fit to landmarks alone gains little from more photos. We then extend the same least squares problem. A second stage refines the face, every pose and every expression together, and adds rows for skin texture followed between views, occluding contours, and shading, with a prior centred on a guess from a face recognition network. On ten scanned people from the NoW validation set who were kept out of tuning, an earlier version, without shading, has a mean scan-to-mesh error of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.24</mn></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.13</mn></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.03</mn></semantics></math> mm from 4, 8 and up to 24 photos, against <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.52</mn></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.49</mn></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.46</mn></semantics></math> mm for the 2008 sums with the same detector, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.62</mn></semantics></math> mm for the average face. With 8 or more photos the gain is about three standard errors. With 4 it is under two. Perfect landmarks or perfect poses alone would hardly change that on real photos. The limit is that the evidence is too weak to outweigh the prior. The result is behind the best learnt methods: on the people we tuned on, Google’s GNM fitter with a 1.6 GB landmark network gets <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.82</mn></semantics></math> mm from 4 photos, where ours gets <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.95</mn></semantics></math> in the same test. Starting our second stage from its face gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.76</mn></semantics></math>. We also report a failure: settings tuned on rendered people reached <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.65</mn></semantics></math> mm there and did worse than the average face on real photos. The code runs on the viewer’s own device and no video leaves it.</p>
+<p>In 2008 we showed that a 3D morphable face model can be fitted to any number of views by adding each view to two sums of fixed size. We return to that method with a current landmark detector, run it live in a web browser, and ask what limits it. A fit to landmarks alone gains little from more photos. We then extend the same least squares problem. A second stage refines the face, every pose and every expression together, and adds rows for skin texture followed between views, occluding contours, and shading, with a prior centred on a guess from a face recognition network. On ten scanned people from the NoW validation set who were kept out of tuning, an earlier version, without shading, has a mean scan-to-mesh error of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.24</mn></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.13</mn></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.03</mn></semantics></math> mm from 4, 8 and up to 24 photos, against <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.52</mn></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.49</mn></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.46</mn></semantics></math> mm for the 2008 sums with the same detector, and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>1.62</mn></semantics></math> mm for the average face. With 8 or more photos the gain is about three standard errors. With 4 it is under two. Perfect landmarks or perfect poses alone would hardly change that on real photos. The limit is that the evidence is too weak to outweigh the prior. The result is behind the best learnt methods. An offline version that borrows the landmarks and first face of Google’s GNM, from a 1.6 GB network, gets <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.75</mn></semantics></math> mm from 4 photos on the people we tuned on, where the web version gets <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.94</mn></semantics></math> and GNM’s own fitter <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.82</mn></semantics></math>. We also report a failure: settings tuned on rendered people reached <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mn>0.65</mn></semantics></math> mm there and did worse than the average face on real photos. The code runs on the viewer’s own device and no video leaves it.</p>
 
   </section>
 <figure id="fig:turn"><img src="turn.webp" width="1560" height="1147" alt="Three rows of five pictures of a woman with long dark hair turning her head from one side to the other. The fitted face is drawn over the photos in blue in the second row and alone in grey in the third."><figcaption><b>Figure 1.</b> <strong>A face fitted to seven views from a short, low resolution video.</strong> Top: five of the views, from 48 degrees one way to 45 the other. Middle: the fitted shape drawn over each, faded out at its edges. Bottom: the same shape alone. The head outside the face is the model’s, since hair hides it. There is no scan of this person, so this shows what the method does and not how accurate it is. <em>Frames from “head-pose-face-detection-female.mp4”, Intel Corporation [<a href="#ref-intel">20</a>], CC BY 4.0, cropped, enlarged and drawn on.</em></figcaption></figure>
@@ -2560,7 +2560,7 @@
 <p><strong>Several views.</strong> Fua [<a href="#ref-fua2000">14</a>] and Dimitrijevic <em>et al.</em> [<a href="#ref-dimitrijevic2004">9</a>] fitted a face model to uncalibrated video by bundle adjustment [<a href="#ref-triggs1999">31</a>]. Amberg <em>et al.</em> [<a href="#ref-amberg2007">2</a>] fitted a morphable model to uncalibrated views taken at the same moment, with stereo, silhouette and landmark costs and a shape prior. It is the closest earlier work to our second stage. Ours takes its views from one camera over time, lets the expression change, adds shading and a learnt identity prior, and starts from a linear method that runs live. Ichim <em>et al.</em> [<a href="#ref-ichim2015">19</a>] and Garrido <em>et al.</em> [<a href="#ref-garrido2016">15</a>] build detailed avatars from video with dense image costs, and Face2Face [<a href="#ref-thies2016">29</a>] solves for identity over a few keyframes. MVF-Net [<a href="#ref-wu2019">34</a>] and Bai <em>et al.</em> [<a href="#ref-bai2020">3</a>] learn multi-view fitting, the second by making the features themselves agree between views.</p>
 <p><strong>Contours.</strong> Keller <em>et al.</em> [<a href="#ref-keller2007">22</a>] studied how much occluding contours alone say about a face, and Bas <em>et al.</em> [<a href="#ref-bas2016">5</a>] compared ways to match a model to image edges. We use hard matches along the normal, redone before every solve.</p>
 <p><strong>Identity from recognition.</strong> Tran <em>et al.</em> [<a href="#ref-tran2017">30</a>] pooled model weights over a person’s photos to train a network to regress them, and MICA [<a href="#ref-zielonka2022">37</a>] maps recognition features to shape. We use the same idea as a prior, with a much simpler linear map.</p>
-<p><strong>Landmarks.</strong> Wood <em>et al.</em> [<a href="#ref-wood2022">33</a>] fitted a model to hundreds of landmarks with a learnt uncertainty for each, from a network trained on rendered people [<a href="#ref-wood2021">32</a>]. Such uncertainties would fit straight into our weights. Google’s GNM [<a href="#ref-gnmprediction">17</a>, <a href="#ref-ploumpis2026">26</a>] is the nearest current system. It has a head model built from scans, a network that finds 729 landmarks with an uncertainty each, a network that guesses the face from one photo, and a fitter that solves for one face over several photos from the landmarks. We take a smaller detector as it comes and ask what its errors cost, and compare with GNM in Section <a href="#sec:gnm">6.8</a>.</p>
+<p><strong>Landmarks.</strong> Wood <em>et al.</em> [<a href="#ref-wood2022">33</a>] fitted a model to hundreds of landmarks with a learnt uncertainty for each, from a network trained on rendered people [<a href="#ref-wood2021">32</a>]. Such uncertainties would fit straight into our weights. Google’s GNM [<a href="#ref-gnmprediction">17</a>, <a href="#ref-ploumpis2026">26</a>] is the nearest current system. It has a head model built from scans, a network that finds 729 landmarks with an uncertainty each, a network that guesses the face from one photo, and a fitter that solves for one face over several photos from the landmarks. We take a smaller detector as it comes and ask what its errors cost, and use GNM in an offline version in Section <a href="#sec:gnm">6.8</a>.</p>
 <h2 id="sec:back">3. Background: Shape-Update</h2>
 <p>The model has a mean shape <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>s</mi><mo accent="true">‾</mo></mover></semantics></math>, a basis <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi></semantics></math> and a standard deviation <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>σ</mi></semantics></math> for each direction. A face is</p>
 <p class="eq"><a id="eq:model"></a><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>s</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi>s</mi><mo accent="true">‾</mo></mover><mo>+</mo><mi>S</mi><mo>diag</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="0.167em"></mspace><mi>α</mi><mo>,</mo></mrow></semantics></math><span class="no">(1)</span></p>
@@ -3778,11 +3778,50 @@ z
 </tbody>
 </table>
 </div>
-<p>Even with up to 24 photos, our 1.03 mm does not reach the best listed result from a single photo (Table <a href="#tab:context">5</a>). The people differ, so we cannot say by how much. We take it that a good learnt prior is worth more than our extra views and our linear map together. The two are not rivals: any method that gives a shape and a covariance could replace <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi></semantics></math> in Equation <a href="#eq:prior">13</a>. The next section tries one.</p>
-<h3 id="sec:gnm">6.8 GNM on the same photos</h3>
+<p>Even with up to 24 photos, our 1.03 mm does not reach the best listed result from a single photo (Table <a href="#tab:context">5</a>). The people differ, so we cannot say by how much. We take it that a good learnt prior is worth more than our extra views and our linear map together. The two are not rivals: any method that gives a shape and a covariance could replace <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>μ</mi></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi></semantics></math> in Equation <a href="#eq:prior">13</a>. The next section does that with a much larger system.</p>
+<h3 id="sec:gnm">6.8 An offline version, with GNM</h3>
+<div class="scroll" id="tab:two">
+<table>
+<caption><b>Table 6.</b> <strong>Where the two versions differ.</strong> Everything else in Figure <a href="#fig:method">2</a> is the same in both.</caption>
+<thead>
+<tr class="header">
+<th></th>
+<th>Web page</th>
+<th>Offline version</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Landmarks</td>
+<td>260, from MediaPipe</td>
+<td>The same, and GNM’s, with its own uncertainties and four times the weight</td>
+</tr>
+<tr class="even">
+<td>Centre of the prior</td>
+<td>Linear map from a recognition network</td>
+<td>The face from GNM’s fitter, moved onto our model</td>
+</tr>
+<tr class="odd">
+<td>Hold on it</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi></semantics></math>, from the map’s errors</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>10</mn><mi>I</mi></mrow></semantics></math></td>
+</tr>
+<tr class="even">
+<td>Photo with no face found</td>
+<td>Left out</td>
+<td>Looked at again, where GNM finds a head</td>
+</tr>
+<tr class="odd">
+<td>Networks</td>
+<td>22 MB</td>
+<td>1.7 GB more</td>
+</tr>
+</tbody>
+</table>
+</div>
 <div class="scroll" id="tab:gnm">
 <table>
-<caption><b>Table 6.</b> <strong>GNM and our fit on the same photos.</strong> Mean error in mm on the ten tuning people, over four draws of photos, with standard errors over people. The trust in GNM’s face was chosen on these people. E has the earlier detector corrections here, in both of its uses. With the ones in the demo it gets 0.96 and 0.87.</caption>
+<caption><b>Table 7.</b> <strong>The two versions and GNM on the same photos.</strong> Mean error in mm on the ten tuning people, over four draws of photos, with standard errors over people. Two settings of the offline version were chosen on these people. The web version has its earlier detector corrections here.</caption>
 <thead>
 <tr class="header">
 <th>Photos</th>
@@ -3792,14 +3831,14 @@ z
 </thead>
 <tbody>
 <tr class="odd">
-<td>Ours, E</td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.95</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.88</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
+<td>Shape-Update alone</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.30</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.09</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.29</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.08</mn></mrow></semantics></math></td>
 </tr>
 <tr class="even">
-<td>GNM, one-photo network, averaged</td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.10</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.09</mn></mrow></semantics></math></td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1.08</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.08</mn></mrow></semantics></math></td>
+<td>Web version</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.94</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.87</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.06</mn></mrow></semantics></math></td>
 </tr>
 <tr class="odd">
 <td>GNM, fitter</td>
@@ -3807,31 +3846,491 @@ z
 <td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.80</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
 </tr>
 <tr class="even">
-<td>Our stage two, from GNM’s fitter</td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.76</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.71</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
+<td>Offline, GNM’s face only</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.79</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.73</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
 </tr>
 <tr class="odd">
-<td><em>Change from E, paired</em></td>
-<td></td>
-<td></td>
+<td>Offline, its landmarks too</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.75</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.71</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
 </tr>
 <tr class="even">
-<td>GNM, fitter</td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.13</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.07</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.06</mn></mrow></semantics></math></td>
+<td><em>Change from the web version</em></td>
+<td></td>
+<td></td>
 </tr>
 <tr class="odd">
-<td>Our stage two, from GNM’s fitter</td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.19</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math></td>
-<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.17</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
+<td>GNM, fitter</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.13</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.07</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.06</mn></mrow></semantics></math></td>
+</tr>
+<tr class="even">
+<td>Offline, GNM’s face only</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.16</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.05</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.14</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
+</tr>
+<tr class="odd">
+<td>Offline, its landmarks too</td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.19</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
+<td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.16</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>We ran GNM’s released networks and fitter [<a href="#ref-gnmprediction">17</a>] on the photos of the tuning people, with the same draws and the same scorer (Table <a href="#tab:gnm">6</a>). GNM’s fitter is better than our method. With 4 photos it is better for nine of the ten people. With 8 it is better on average, but only for five of them, which is within the noise. It uses landmarks alone, so it seems that landmarks can carry a fit when they are good and the fit trusts them, as the last rows of Table <a href="#tab:cause">4</a> suggest.</p>
-<p>We then converted GNM’s face to our model and used it as the centre of the prior in stage two, in place of the map from the recognition network, with the prior counted ten times more. Stage one was left as it is. The error fell to 0.76 and 0.71 mm, better than E for all ten people with 4 photos and for nine with 8. That is also better than GNM’s fitter alone, by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.06</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.10</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.04</mn></mrow></semantics></math> mm, so skin, contours and light still add something to a good start.</p>
-<p>Four things limit this result. The trust was chosen from 3, 10 and 30 on these same people, so it is not a fresh test. We did not use the held-back people. The gain needs GNM’s large landmark network, which is 1.6 GB. With its small one, of 33 MB, stage two gained <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.03</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.02</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> mm, which is nothing we can claim. And some of our settings differ from GNM’s own: weights stored in 16 bits, a focal length of 0.8 of the longer side, and no collision terms for the eyes and lips. GNM’s authors say that it was trained only on consented or synthetic data, and we cannot check whether anyone in NoW is part of it. All our runs here used the earlier detector corrections, and have not been repeated with the new ones. None of this is in the demo, where a network of that size would not fit.</p>
+<p>The web version has to fit in a page. We also wrote a version in Python that does not, and that borrows from GNM [<a href="#ref-gnmprediction">17</a>]. GNM’s large network finds 729 landmarks in each photo, and its fitter turns them into one face. We move that face onto our model and use it as the centre of the prior in stage two. The landmarks that lie on the skin then join <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>C</mi><mtext mathvariant="normal">points</mtext></msub></semantics></math> as extra rows. Stage one, skin, contours, light and the solve are unchanged, so this is still the 2008 method with better evidence. Table <a href="#tab:two">6</a> lists the differences. A head turn of 48 pictures takes about a minute on an Apple M4 Max.</p>
+<p><strong>What it gains.</strong> On the tuning people it gets 0.75 mm with 4 photos and 0.71 with 8, where the web version gets 0.94 and 0.87 (Table <a href="#tab:gnm">7</a>). It is closer for all ten people with both, but not evenly: with 4 photos one person gains 0.41 mm and two gain 0.01. GNM’s fitter alone is also better than the web version with 4 photos, for nine of the ten. With 8 it is better for six, which is within the noise. Stage two adds to what GNM gives it: the offline version beats GNM’s fitter by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.06</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.09</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> mm.</p>
+<p><strong>Which step matters.</strong> Most of the gain comes from the centre of the prior. With GNM’s face there and none of its landmarks in stage two, the error is already 0.79 and 0.73 mm. The landmarks take off another <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.03</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.01</mn></mrow></semantics></math> with 4 photos, and with 8 the change is within the noise. This is what Table <a href="#tab:cause">4</a> suggests: a true centre helped and true points did not, because stage two holds to its prior more than to its points. So the web version falls behind because it starts from a weaker guess. Its map sees 128 numbers from a network trained to tell people apart, and explains 12% of the variance in shape. GNM’s fitter starts from where 729 landmarks are in every photo.</p>
+<p><strong>It is the network that is large.</strong> The same GNM fitter with the small landmark network, of 33 MB, got 1.12 and 1.09 mm, and stage two started from its face gained <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.03</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.02</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.03</mn></mrow></semantics></math> mm, which is nothing we can claim. GNM’s head model by itself, used as a prior, gained nothing either. So the gain needs landmarks as good as the large network’s, and that network is 1.6 GB.</p>
+<figure id="fig:map"><img src="map.webp" width="1560" height="458" alt="Two pairs of grey heads, each from the front and from the side, coloured by error from pale at 0.4 mm to dark brown at 1.4. The web version's method is orange over most of the face and dark at the chin, the jaw and in front of the ears. The offline version is pale over most of it, with the chin and the corners of the mouth darker."><figcaption><b>Figure 10.</b> <strong>The mean error over the face, with 4 photos,</strong> drawn on the model’s average face. Left: the web version’s method. Right: the offline version. Each point is an average over at least eight of the ten tuning people. Grey was not measured.</figcaption></figure>
+<figure id="fig:where"><div class="sheet where"><svg class="plot" viewBox="0 0 232.31 165.28" role="img" aria-label="Two dot charts of mean error by part of the face, with 4 and 8 photos. The offline version is closer on every part. The chin and jaw gain most with 4 photos, from 1.33 to 0.95 mm, and the eyes least, from 0.92 to 0.76.">
+<g>
+<g>
+<g>
+<path d="M 76.70 137.13 
+L 149.78 137.13 
+L 149.78 31.8 
+L 76.70 31.8 
+L 76.70 137.13 
+z
+" style="fill: none"/>
+</g>
+<g>
+<g>
+<g>
+<path d="M 80.23 137.13 
+L 80.23 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="80.23" y="149.77" transform="rotate(-0 80.23 149.77)">0.6</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 97.83 137.13 
+L 97.83 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="97.83" y="149.77" transform="rotate(-0 97.83 149.77)">0.8</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 115.44 137.13 
+L 115.44 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="115.44" y="149.77" transform="rotate(-0 115.44 149.77)">1.0</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 133.05 137.13 
+L 133.05 31.8 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="133.05" y="149.77" transform="rotate(-0 133.05 149.77)">1.2</text>
+</g>
+</g>
+</g>
+<g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="131.05" transform="rotate(-0 72.70 131.05)">Eyes</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="113.5" transform="rotate(-0 72.70 113.5)">Mouth</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="95.94" transform="rotate(-0 72.70 95.94)">Cheeks and sides</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="78.38" transform="rotate(-0 72.70 78.38)">Nose</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="60.83" transform="rotate(-0 72.70 60.83)">Forehead and brows</text>
+</g>
+</g>
+<g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: end; fill: var(--f-ink)" x="72.70" y="43.27" transform="rotate(-0 72.70 43.27)">Chin and jaw</text>
+</g>
+</g>
+</g>
+<g>
+<path d="M 93.96 128.35 
+L 108.22 128.35 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 99.68 110.80 
+L 117.55 110.80 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 90.44 93.24 
+L 112.62 93.24 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 88.94 75.69 
+L 114.21 75.69 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 84.54 58.13 
+L 114.12 58.13 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 111.13 40.57 
+L 144.05 40.57 
+" clip-path="url(#where-pb0b2388913)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g/>
+<g>
+<path d="M 76.70 137.13 
+L 149.78 137.13 
+" style="fill: none; stroke: var(--f-axis); stroke-width: 0.7; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g class="tip"><title>Eyes, 4 photos, web’s method: 0.92 mm</title>
+<defs>
+<path id="where-m0d9c006a24" d="M 0 2.8 
+C 0.74 2.8 1.45 2.50 1.97 1.97 
+C 2.50 1.45 2.8 0.74 2.8 0 
+C 2.8 -0.74 2.50 -1.45 1.97 -1.97 
+C 1.45 -2.50 0.74 -2.8 0 -2.8 
+C -0.74 -2.8 -1.45 -2.50 -1.97 -1.97 
+C -2.50 -1.45 -2.8 -0.74 -2.8 0 
+C -2.8 0.74 -2.50 1.45 -1.97 1.97 
+C -1.45 2.50 -0.74 2.8 0 2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 0.8"/>
+</defs>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="108.22" y="128.35" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Eyes, 4 photos, offline: 0.76 mm</title>
+<defs>
+<path id="where-m84b1d67826" d="M -2.8 2.8 
+L 2.8 2.8 
+L 2.8 -2.8 
+L -2.8 -2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="93.96" y="128.35" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 4 photos, web’s method: 1.02 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="117.55" y="110.80" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 4 photos, offline: 0.82 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="99.68" y="110.80" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 4 photos, web’s method: 0.97 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="112.62" y="93.24" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 4 photos, offline: 0.72 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="90.44" y="93.24" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 4 photos, web’s method: 0.99 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="114.21" y="75.69" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 4 photos, offline: 0.70 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="88.94" y="75.69" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 4 photos, web’s method: 0.98 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="114.12" y="58.13" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 4 photos, offline: 0.65 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="84.54" y="58.13" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 4 photos, web’s method: 1.32 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m0d9c006a24" x="144.05" y="40.57" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 4 photos, offline: 0.95 mm</title>
+<g clip-path="url(#where-pb0b2388913)">
+<use xlink:href="#where-m84b1d67826" x="111.13" y="40.57" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 8.5px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="76.70" y="26.8" transform="rotate(-0 76.70 26.8)">4 photos</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 157.08 137.13 
+L 230.15 137.13 
+L 230.15 31.8 
+L 157.08 31.8 
+L 157.08 137.13 
+z
+" style="fill: none"/>
+</g>
+<g>
+<g>
+<g>
+<path d="M 160.60 137.13 
+L 160.60 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="160.60" y="149.77" transform="rotate(-0 160.60 149.77)">0.6</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 178.21 137.13 
+L 178.21 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="178.21" y="149.77" transform="rotate(-0 178.21 149.77)">0.8</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 195.82 137.13 
+L 195.82 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="195.82" y="149.77" transform="rotate(-0 195.82 149.77)">1.0</text>
+</g>
+</g>
+<g>
+<g>
+<path d="M 213.43 137.13 
+L 213.43 31.8 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-grid); stroke-width: 0.6; stroke-linecap: round"/>
+</g>
+<g/>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="213.43" y="149.77" transform="rotate(-0 213.43 149.77)">1.2</text>
+</g>
+</g>
+</g>
+<g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+<g>
+<g/>
+</g>
+</g>
+<g>
+<path d="M 170.38 128.35 
+L 184.11 128.35 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 179.27 110.80 
+L 200.49 110.80 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 167.65 93.24 
+L 182.17 93.24 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 166.86 75.69 
+L 186.40 75.69 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 163.60 58.13 
+L 186.05 58.13 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 188.60 40.57 
+L 212.28 40.57 
+" clip-path="url(#where-p2d0322b13c)" style="fill: none; stroke: var(--f-axis); stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g>
+<path d="M 157.08 137.13 
+L 230.15 137.13 
+" style="fill: none; stroke: var(--f-axis); stroke-width: 0.7; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g class="tip"><title>Eyes, 8 photos, web’s method: 0.87 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="184.11" y="128.35" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Eyes, 8 photos, offline: 0.71 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="170.38" y="128.35" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 8 photos, web’s method: 1.05 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="200.49" y="110.80" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Mouth, 8 photos, offline: 0.81 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="179.27" y="110.80" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 8 photos, web’s method: 0.84 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="182.17" y="93.24" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Cheeks and sides, 8 photos, offline: 0.68 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="167.65" y="93.24" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 8 photos, web’s method: 0.89 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="186.40" y="75.69" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Nose, 8 photos, offline: 0.67 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="166.86" y="75.69" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 8 photos, web’s method: 0.89 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="186.05" y="58.13" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Forehead and brows, 8 photos, offline: 0.63 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="163.60" y="58.13" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 8 photos, web’s method: 1.19 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m0d9c006a24" x="212.28" y="40.57" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 0.8"/>
+</g>
+</g>
+<g class="tip"><title>Chin and jaw, 8 photos, offline: 0.92 mm</title>
+<g clip-path="url(#where-p2d0322b13c)">
+<use xlink:href="#where-m84b1d67826" x="188.60" y="40.57" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 0.8; stroke-linejoin: miter"/>
+</g>
+</g>
+<g>
+<text style="font-weight: 600; font-size: 8.5px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="157.08" y="26.8" transform="rotate(-0 157.08 26.8)">8 photos</text>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: middle; fill: var(--f-soft)" x="154.91" y="160.88" transform="rotate(-0 154.91 160.88)">Mean error, mm</text>
+</g>
+<g>
+<g>
+<defs>
+<path id="where-m63a44f05a5" d="M 0 2.8 
+C 0.74 2.8 1.45 2.50 1.97 1.97 
+C 2.50 1.45 2.8 0.74 2.8 0 
+C 2.8 -0.74 2.50 -1.45 1.97 -1.97 
+C 1.45 -2.50 0.74 -2.8 0 -2.8 
+C -0.74 -2.8 -1.45 -2.50 -1.97 -1.97 
+C -2.50 -1.45 -2.8 -0.74 -2.8 0 
+C -2.8 0.74 -2.50 1.45 -1.97 1.97 
+C -1.45 2.50 -0.74 2.8 0 2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2"/>
+</defs>
+<g>
+<use xlink:href="#where-m63a44f05a5" x="79.73" y="10.17" style="fill: var(--f-two); stroke: var(--f-paper); stroke-width: 1.2"/>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="86.19" y="12.83" transform="rotate(-0 86.19 12.83)">Web’s method</text>
+</g>
+<g>
+<defs>
+<path id="where-m26bce5b799" d="M -2.8 2.8 
+L 2.8 2.8 
+L 2.8 -2.8 
+L -2.8 -2.8 
+z
+" style="stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</defs>
+<g>
+<use xlink:href="#where-m26bce5b799" x="151.35" y="10.17" style="fill: var(--f-third); stroke: var(--f-paper); stroke-width: 1.2; stroke-linejoin: miter"/>
+</g>
+</g>
+<g>
+<text style="font-size: 7.6px; font-family: Geist, system-ui, sans-serif; text-anchor: start; fill: var(--f-ink)" x="157.81" y="12.83" transform="rotate(-0 157.81 12.83)">Offline</text>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="where-pb0b2388913">
+<rect x="76.70" y="31.8" width="73.07" height="105.33"/>
+</clipPath>
+<clipPath id="where-p2d0322b13c">
+<rect x="157.08" y="31.8" width="73.07" height="105.33"/>
+</clipPath>
+</defs>
+</svg></div><figcaption><b>Figure 11.</b> <strong>The same runs, by part of the face,</strong> over the ten tuning people. Here and in Figure <a href="#fig:map">10</a>, both are the Python program on whole photos, with GNM on and off. With it off, the program is the web version’s method but not its code, and it is worse than the web version in Table <a href="#tab:gnm">7</a>, so only compare within these figures. With 4 photos it has 33 of the 40 draws, as the other seven left the web’s method with under three photos.</figcaption></figure>
+<p><strong>Where on the face.</strong> To compare parts of the face we ran the Python program with GNM on and off (Figures <a href="#fig:map">10</a> and <a href="#fig:where">11</a>). Every part is closer with it on. The chin and jaw gain most, by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.37</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.07</mn></mrow></semantics></math> mm with 4 photos, then the forehead and brows, by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.34</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.06</mn></mrow></semantics></math>. The eyes gain least, by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.16</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.02</mn></mrow></semantics></math>. The large errors in front of the ears nearly go. Our 260 landmarks are weakest in the same places. The chin and jaw have one for every 5 cm<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi></mi><mn>2</mn></msup></semantics></math> of skin, and the mouth has one for each. On the chin and forehead they also slide furthest over the skin as the head turns, by about 1.6 mm against 1.0 at the mouth. That fits the explanation above but does not prove it. The chin and jaw are still the worst part offline, at 0.95 mm.</p>
+<p><strong>On which photos.</strong> MediaPipe found no face in 24 of the 128 photos, mostly side views. Where GNM sees a head, the offline version looks again more closely, and reads 15 of them. On draws that could be fitted either way this gained only <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.01</mn><mspace width="0.167em"></mspace><mo>±</mo><mspace width="0.167em"></mspace><mn>0.01</mn></mrow></semantics></math> mm. It matters more when there are few photos: without it, 7 of the 40 draws of 4 had too few left to fit.</p>
+<p><strong>What this does not show.</strong> The hold on GNM’s face, out of 3, 10 and 30, and the weight of its landmarks, out of 0, 1, 4 and 12, were chosen on these same people. The held-back people have not been used, so a new face could do worse. GNM’s authors say that it was trained only on consented or synthetic data, and we cannot check whether anyone in NoW is part of it. The web version’s scores here are from its JavaScript on cropped photos, with the earlier detector corrections. The same code and draws gave 0.95 and 0.88 mm in Section <a href="#sec:parts">6.3</a>, on another computer, and 0.96 and 0.87 with the corrections the page has now. Those differences are small beside the gain.</p>
 <h2 id="sec:limitations">7. Limitations</h2>
 <p><strong>The test is small.</strong> Ten people is few, the standard errors are wide, and the next test needs new people.</p>
 <p><strong>It is not a webcam test.</strong> The NoW photos are sharper than most webcams and are not a head turn. The fit takes about 2.4, 4.6 and 8.0 seconds for 4, 8 and up to 24 photos on one core of a desktop computer, outside the browser. Nothing here measures the tracking, the choice of views or the cover weights on real video. Make-up, skin smoothing, compression and dim light will all cost accuracy.</p>
@@ -3844,7 +4343,7 @@ z
 <p>The text and figures of this paper are under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and the code is under the MIT licence. The photos in the figures keep the licences given in their captions.</p>
 <p>A 3D face is biometric data. The demo works in the browser, and no video or face leaves the device. The same method could be used to model somebody from photos without asking them. It needs several photos from different angles and is less accurate than methods that are already public, so we think it adds little to that risk.</p>
 <h2 id="sec:conclusion">9. Conclusion</h2>
-<p>The sums over views from 2008 still hold up as a live fit, and the same least squares problem has room for skin, contours, light and a learnt prior. On ten held-back people an earlier version of the joint fit took the error from 1.46 to 1.03 mm with up to 24 photos. The version in the demo gets 0.96 mm with 4 photos and 0.87 mm with 8 on the tuning people, and has not been scored on new ones. On the tuning people, skin accounts for most of the gain and contours for a little. We could not show a gain from our learnt prior or from light on real photos. Starting from the face of a much larger system, GNM, took the tuning people from 0.95 to 0.76 mm with 4 photos, more than any part of our own. It is too big for a web page, and a landmark network of page size that does as well is what we would try next. What limits the method is not the model, nor the points or poses by themselves. The evidence is too weak to be trusted far, so the prior decides much of the face. The other lesson was about testing: a fit that halved the error on rendered people was worse than the average face on real ones, and only the scans showed it.</p>
+<p>The sums over views from 2008 still hold up as a live fit, and the same least squares problem has room for skin, contours, light and a learnt prior. On ten held-back people an earlier version of the joint fit took the error from 1.46 to 1.03 mm with up to 24 photos. The version in the demo gets 0.96 mm with 4 photos and 0.87 mm with 8 on the tuning people, and has not been scored on new ones. On the tuning people, skin accounts for most of the gain and contours for a little. We could not show a gain from our learnt prior or from light on real photos. An offline version that starts from the face of a much larger system, GNM, takes the tuning people from 0.94 to 0.75 mm with 4 photos, more than any part of our own. Most of that comes from a better centre for the prior. Its network is too big for a web page, and a landmark network of page size that does as well is what we would try next. What limits the method is not the model, nor the points or poses by themselves. The evidence is too weak to be trusted far, so the prior decides much of the face. The other lesson was about testing: a fit that halved the error on rendered people was worse than the average face on real ones, and only the scans showed it.</p>
 <h2 id="use-of-ai-tools">Use of AI tools</h2>
 <p>The goal and the approach, which extends an earlier method by the author and colleagues, were set by the author, who directed the work. Claude Code (Anthropic) wrote the code, ran the experiments, made the figures and drafted this text under that direction. Claude models also reviewed the draft, which is no substitute for review by people. The paper has not been peer reviewed.</p>
 <h3 id="references">References</h3>
@@ -3890,7 +4389,7 @@ z
 <h2 id="app:params">A. Constants</h2>
 <div class="scroll" id="tab:params">
 <table>
-<caption><b>Table 7.</b> Constants in the version the demo runs.</caption>
+<caption><b>Table 8.</b> Constants in the version the demo runs.</caption>
 <tbody>
 <tr class="odd">
 <td colspan="2"><em>Stage one</em></td>
@@ -3971,10 +4470,10 @@ z
 </div>
 <p>The demo’s slider changes <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math> and the strength of the prior around these values. Three details differ between the demo and the runs on NoW: in those the learnt prior uses all the photos instead of the 8 most frontal, skin patches are not masked by the segmenter, and the assumed focal length is 0.8 of the longer side.</p>
 <h2 id="app:one">B. One photo</h2>
-<p>The demo’s second stage needs three views, so single photos were only scored in tests. Table <a href="#tab:one">8</a> adds one part at a time. With one photo there is no skin to match, so each other part matters more. The light term here is an older one, which treats each photo by itself with the expression fixed. The learnt prior made seven of the ten people better and three slightly worse. On 36 of these photos the guess by itself, with no fit, gets 1.32 mm, where the average face gets 1.44.</p>
+<p>The demo’s second stage needs three views, so single photos were only scored in tests. Table <a href="#tab:one">9</a> adds one part at a time. With one photo there is no skin to match, so each other part matters more. The light term here is an older one, which treats each photo by itself with the expression fixed. The learnt prior made seven of the ten people better and three slightly worse. On 36 of these photos the guess by itself, with no fit, gets 1.32 mm, where the average face gets 1.44.</p>
 <div class="scroll" id="tab:one">
 <table>
-<caption><b>Table 8.</b> One photo at a time: 141 photos of the ten tuning people. Each row adds to the one above.</caption>
+<caption><b>Table 9.</b> One photo at a time: 141 photos of the ten tuning people. Each row adds to the one above.</caption>
 <thead>
 <tr class="header">
 <th></th>
@@ -4008,7 +4507,7 @@ z
 <h2 id="app:nohelp">C. What did not help</h2>
 <div class="scroll" id="tab:nohelp">
 <table>
-<caption><b>Table 9.</b> Tried on 36 photos of the tuning people, one at a time. Mean error in mm. The fit without the change is at 1.219.</caption>
+<caption><b>Table 10.</b> Tried on 36 photos of the tuning people, one at a time. Mean error in mm. The fit without the change is at 1.219.</caption>
 <thead>
 <tr class="header">
 <th>Change</th>
@@ -4043,7 +4542,7 @@ z
 </tbody>
 </table>
 </div>
-<p>Table <a href="#tab:nohelp">9</a> lists changes tried on single photos. Differences of 0.01 mm are within the noise at this size.</p>
+<p>Table <a href="#tab:nohelp">10</a> lists changes tried on single photos. Differences of 0.01 mm are within the noise at this size.</p>
 <p>Contours depend on finding the right edge. On 24 rendered people with one photo each, they took the error from 1.25 to 1.10 mm, and perfect edges would have made it 1.04. On real photos the edges found are about 2 mm off on average, worst at the forehead and where the jaw crosses the neck.</p>
 <p>We also changed how stage two is solved, on the tuning people with 8 photos and fewer points of each scan. Measured that way the demo’s version got 0.877 mm, with a standard error of 0.06. Larger steps gave 0.879, and running to convergence gave 0.889. A learnt offset for each landmark, shared by all views, gave 0.882 to 0.911. Stricter skin matching gave 0.871 to 0.885. Contours at 0.5, 1.5 and 2.5 times the weight gave 0.899, 0.877 and 0.872. None is a clear gain.</p>
 <h2 id="app:2008">D. The 2008 experiment, again</h2>
@@ -4576,12 +5075,12 @@ z
 <rect x="130.10" y="30.72" width="84.69" height="97.02"/>
 </clipPath>
 </defs>
-</svg></div><figcaption><b>Figure 10.</b> Mean distance between matching vertices when a head turns 50 degrees each way about one axis. Left: as published in 2008 [<a href="#ref-faggian2008">12</a>]. Right: the same design with the new face model. The face models, test faces and units of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math> differ, so compare the shapes and not the heights.</figcaption></figure>
-<p>The 2008 paper turned a head about one axis and looked at the error for a range of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math>. Figure <a href="#fig:old">10</a> repeats that on 24 made-up faces with bumps the model cannot make, 11 views, and 1.5 mm of random noise on every point. There is no detector here. On the right, yaw lies under pitch. Roll is the worst in both, since turning a head in the picture plane shows nothing new. Too much pull gives everyone the average face. The overfitting at small <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math> has gone, as it should with 260 points and 50 weights.</p>
+</svg></div><figcaption><b>Figure 12.</b> Mean distance between matching vertices when a head turns 50 degrees each way about one axis. Left: as published in 2008 [<a href="#ref-faggian2008">12</a>]. Right: the same design with the new face model. The face models, test faces and units of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math> differ, so compare the shapes and not the heights.</figcaption></figure>
+<p>The 2008 paper turned a head about one axis and looked at the error for a range of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math>. Figure <a href="#fig:old">12</a> repeats that on 24 made-up faces with bumps the model cannot make, 11 views, and 1.5 mm of random noise on every point. There is no detector here. On the right, yaw lies under pitch. Roll is the worst in both, since turning a head in the picture plane shows nothing new. Too much pull gives everyone the average face. The overfitting at small <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>η</mi></semantics></math> has gone, as it should with 260 points and 50 weights.</p>
 <h2 id="app:cover">E. Covered points</h2>
 <div class="scroll" id="tab:cover">
 <table>
-<caption><b>Table 10.</b> Shape-Update on 40 made-up faces with 20 views and covered points. Mean distance between matching vertices, mm.</caption>
+<caption><b>Table 11.</b> Shape-Update on 40 made-up faces with 20 views and covered points. Mean distance between matching vertices, mm.</caption>
 <thead>
 <tr class="header">
 <th></th>
@@ -4608,11 +5107,11 @@ z
 </tbody>
 </table>
 </div>
-<p>Table <a href="#tab:cover">10</a> tests the weights <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>i</mi></msub></semantics></math> with no pictures. Glasses push the points round each eye 3 mm outwards and shake them by 2 mm in every view. A beard puts the jaw 8 mm out. Every point also has a fixed error of about 1 mm. The fit is told which points are covered. With a camera, what is covered has to be worked out from the picture. That step is not tested here.</p>
+<p>Table <a href="#tab:cover">11</a> tests the weights <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mi>i</mi></msub></semantics></math> with no pictures. Glasses push the points round each eye 3 mm outwards and shake them by 2 mm in every view. A beard puts the jaw 8 mm out. Every point also has a fixed error of about 1 mm. The fit is told which points are covered. With a camera, what is covered has to be worked out from the picture. That step is not tested here.</p>
 <h2 id="app:hair">F. Hair in the demo</h2>
-<figure id="fig:hair"><img src="hair.webp" width="1560" height="464" alt="A drawn head of a woman with long dark hair, from the front, half from the side and from the side. The hair has fine strands and a slightly ragged edge beside the face."><figcaption><b>Figure 11.</b> <strong>Hair drawn by the demo</strong> for the person in Figure <a href="#fig:turn">1</a>, from three sides. The back of the head is a guess. <em>Made from “head-pose-face-detection-female.mp4”, Intel Corporation [<a href="#ref-intel">20</a>], CC BY 4.0. The face and hair are drawn, with colours from the frames.</em></figcaption></figure>
-<p>The face model is bald, so the demo gives hair a surface of its own (Figure <a href="#fig:hair">11</a>). It is for show and is not part of the face’s error. The surface is fitted by Gauss–Newton to the outlines that a segmenter finds in up to 24 views. Parts that no outline fixes get the smoothest surface that agrees with the rest. The hair is drawn as thin layers and ribbons of strands, coloured from the best view.</p>
-<p>A second loop renders the hair from the camera of each frame and compares it with the frame, where both show hair. It adjusts the colour and the contrast between strands, and not the shape. On a rendered head with short hair the drawn colour ended within 1% of the frame, and on the clip in Figure <a href="#fig:hair">11</a> within 4%. Without the loop it was 6 to 14% too dark. On that clip the drawn hair was still three times as grainy as the real hair. The repository describes the method and its tests.</p>
+<figure id="fig:hair"><img src="hair.webp" width="1560" height="464" alt="A drawn head of a woman with long dark hair, from the front, half from the side and from the side. The hair has fine strands and a slightly ragged edge beside the face."><figcaption><b>Figure 13.</b> <strong>Hair drawn by the demo</strong> for the person in Figure <a href="#fig:turn">1</a>, from three sides. The back of the head is a guess. <em>Made from “head-pose-face-detection-female.mp4”, Intel Corporation [<a href="#ref-intel">20</a>], CC BY 4.0. The face and hair are drawn, with colours from the frames.</em></figcaption></figure>
+<p>The face model is bald, so the demo gives hair a surface of its own (Figure <a href="#fig:hair">13</a>). It is for show and is not part of the face’s error. The surface is fitted by Gauss–Newton to the outlines that a segmenter finds in up to 24 views. Parts that no outline fixes get the smoothest surface that agrees with the rest. The hair is drawn as thin layers and ribbons of strands, coloured from the best view.</p>
+<p>A second loop renders the hair from the camera of each frame and compares it with the frame, where both show hair. It adjusts the colour and the contrast between strands, and not the shape. On a rendered head with short hair the drawn colour ended within 1% of the frame, and on the clip in Figure <a href="#fig:hair">13</a> within 4%. Without the loop it was 6 to 14% too dark. On that clip the drawn hair was still three times as grainy as the real hair. The repository describes the method and its tests.</p>
 
 </main>
 <footer><div class="wrap"><span>© 2027 Nathan Faggian · faggian.dev · Text and figures <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · All views here are my own.</span><a href="../">Morphable Models</a></div></footer>
