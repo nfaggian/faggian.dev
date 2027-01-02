@@ -95,22 +95,22 @@ onmessage = ({ data: d }) => {
     }
   } else if (d.type === 'view' && d.run === run) {
     const { grey, w, h, x, y, k, sigma } = d.skin,
-      size = sigma / 2.6 / k;
+      size = sigma / 2.6 / k,
+      on = d.mask && bare(d.mask),
+      kind = d.mask && kinds(d.mask);
     fit.add({
       p: d.p,
       w: d.w,
       f: d.f,
       keep: d.keep,
       skin: { data: flatten(grey, w, h, sigma), w, h, x, y, k },
-      mask: d.mask && bare(d.mask),
+      mask: on,
       box: [x, x + w / k, y - h / k, y],
-      probe: d.mask && prober({ grey, w, h, x, y, k, kind: kinds(d.mask), size }),
+      probe: d.mask && prober({ grey, w, h, x, y, k, kind, size }),
     });
     const view = fit.views[fit.views.length - 1];
     if (d.mask) {
-      const on = bare(d.mask),
-        kind = kinds(d.mask),
-        at = (X, Y) => [x + X / k, y - Y / k];
+      const place = (X, Y) => [x + X / k, y - Y / k]; // a pixel of the square, in the whole picture
       view.pic = {
         grey,
         n: w,
@@ -119,7 +119,7 @@ onmessage = ({ data: d }) => {
         cx: -x * k,
         cy: y * k,
         mask: (X, Y) => {
-          const p = at(X, Y);
+          const p = place(X, Y);
           return kind(...p) === 3 && on(...p);
         },
       };

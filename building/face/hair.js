@@ -557,7 +557,7 @@ export class Hair {
   }
   /** Fill in between what has been measured, and build the surface. */
   solve() {
-    const { cov, covW, show, sure, cap, r, y, want, hold } = this;
+    const { cov, covW, show, sure, y, want, hold } = this;
     let all = 0;
     for (let o = 0; o < N; o++) all += covW[o] > 0.3 && cov[o] > 0.5 ? 1 : 0;
     this.amount = all / N;
@@ -793,7 +793,7 @@ export class Hair {
 
   /** Which way the hair runs everywhere: it falls from the crown unless the picture says otherwise. Also how long it is, and the same directions on the map the strands are drawn on. */
   lay() {
-    const { run, flow, lines, pos, nor, show, way, under, dir, deep } = this;
+    const { run, flow, lines, pos, nor, show, way } = this;
     run.set(lines);
     for (let turn = 0; turn < 3; turn++)
       for (let j = 0; j < RW; j++)
@@ -899,7 +899,7 @@ export class Hair {
 
   /** Lay out some of the strands again. Returns the range that changed. */
   grow(count) {
-    const { strand, width, seed, r, show, sure, flow, from, dir } = this,
+    const { strand, width, seed, r, show, sure, flow, dir } = this,
       q = [0, 0, 0],
       a = this.next,
       b = Math.min(STRANDS, a + count);

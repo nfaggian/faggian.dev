@@ -223,7 +223,7 @@ export function flatten(grey, w, h, sigma) {
 export class Refiner {
   constructor(model, marks, habits) {
     Object.assign(this, { model, habits });
-    const { K, points, m } = habits,
+    const { K, points } = habits,
       { nv, mean, nid, id, idScale, nex, ex, exScale } = model,
       n = (this.n = marks.length),
       ne = (this.ne = habits.ne);
@@ -762,7 +762,7 @@ export class Refiner {
         else count[g % np]++;
       }
     for (let v = 0; v < nv; v++) {
-      const { R, t, f } = views[v];
+      const { R, t } = views[v];
       for (let i = 0; i < np; i++) {
         const g = v * np + i;
         if (!seen[g]) continue;
@@ -1128,7 +1128,6 @@ export class Refiner {
     const {
         A,
         T,
-        Q,
         habits: { K },
       } = this,
       n = T,

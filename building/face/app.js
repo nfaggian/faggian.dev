@@ -321,7 +321,7 @@ const fine = {
     if (d.doing) polish.doing(d);
     else polish.step(d);
   },
-  show({ x, scale, soft, marks, err, left, patches }) {
+  show({ x, scale, soft, marks, err }) {
     fine.x = x;
     fine.scale = scale;
     goal = Float64Array.from(x.subarray(0, model.nid));
@@ -469,22 +469,18 @@ const polish = {
   },
   /** One more round is done. The first message comes before any, with the edges for stage one's face. */
   step(d) {
-    const n = d.last - d.left,
-      { rounds } = polish;
+    const { rounds } = polish;
     if (!rounds.length) {
       const s = polish.first;
       rounds.push({ ...s, edges: d.edges, gap: d.gap });
       polish.choose(polish.best(d));
-      polish.see2(0);
+      polish.showRound(0);
       return;
     }
-    const again = $('rounds').hidden === false;
-    if (again) {
-      rounds.pop();
-    }
+    if (!$('rounds').hidden) rounds.pop(); // the slider moved after the last round, so this takes its place
     d.moved = polish.gap(polish.face(rounds[rounds.length - 1]), polish.face(d));
     rounds.push(d);
-    polish.see2(rounds.length - 1);
+    polish.showRound(rounds.length - 1);
     if (d.left) return;
     polish.bar(1, 'Refined');
     const all = polish.gap(polish.face(rounds[0]), polish.face(d));
@@ -513,7 +509,7 @@ const polish = {
     return b;
   },
   /** Show the face as it was after a round, with the edges in the photo. */
-  see2(k) {
+  showRound(k) {
     const d = polish.rounds[k];
     polish.at = k;
     fine.show(d);
@@ -529,7 +525,7 @@ const polish = {
       `${k ? `Round ${k} of ${end}. Moved ${d.moved[0].toFixed(2)} mm` : 'Before round 1'}. Edges ${d.gap.toFixed(1)} mm apart`;
     $('first').setAttribute('aria-pressed', k === 0);
     $('last').setAttribute('aria-pressed', k === end);
-    polish.see2(k);
+    polish.showRound(k);
   },
   /** Which photo goes in each small view: the one turned furthest to each side, and one about half way. -1 where there isn't one yet. */
   slots() {
@@ -770,7 +766,6 @@ function reset() {
   lost = 0;
   lastVideo = -1;
   verts.apart.fill(0);
-  verts.localGoal.fill(0);
   view.setHeat(verts.apart, verts.errGoal);
 }
 function setMode(m) {
@@ -815,10 +810,10 @@ function failed(e) {
   const why = String(e?.message || e?.type || e)
       .split('\n')[0]
       .slice(0, 120),
-    lost = /import|module|Load failed|fetch|network/i.test(why);
+    download = /import|module|Load failed|fetch|network/i.test(why);
   say(
     WHY[e?.name] ||
-      (lost
+      (download
         ? WHY.DownloadError
         : `That didn’t start. Tap the button to try again. If it keeps happening, close your browser completely and open it again. (${why})`),
   );
@@ -945,13 +940,18 @@ const onHead = (y, z) => {
   const u = Math.min(1, Math.max(0, (y + 72 + 0.45 * Math.max(-60, Math.min(z, 75))) / 20));
   return u * u * (3 - 2 * u);
 };
+/** The face the fit is heading for, without expression: the model, what the model can't make, and the size. */
+function goalFace() {
+  model.setIdentity(goal);
+  const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale);
+  model.setIdentity(shown);
+  return v;
+}
 /** The heat maps: how far the face is from the average one, outwards or inwards, and how far off it is or may be. */
 function heat() {
-  model.setIdentity(goal);
-  const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale),
+  const v = goalFace(),
     { mean } = model,
     n = verts.normal;
-  model.setIdentity(shown);
   for (let i = 0, j = 0; i < model.nv; i++, j += 3)
     ((verts.apart[i] =
       (v[j] - mean[j]) * n[j] + (v[j + 1] - mean[j + 1]) * n[j + 1] + (v[j + 2] - mean[j + 2]) * n[j + 2]),
@@ -990,8 +990,8 @@ function trust(pose, p) {
       const yy = X0[i * 3 + 1];
       if (yy < -36 && Math.hypot(X0[i * 3] / 30, (yy + 42) / 13) > 1)
         t *= 1 - 0.9 * Math.min(1, Math.max(0, light.beardness - 0.55) * 4);
+      cover[i] = t;
     }
-    if (sorted) cover[i] = t;
     v[i] = facing * t;
   }
 }
@@ -1221,10 +1221,7 @@ function painting() {
 }
 
 function measure() {
-  model.setIdentity(goal);
-  const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale);
-  error = shapeError(v, truth);
-  model.setIdentity(shown);
+  error = shapeError(goalFace(), truth);
 }
 function madeUpFrame(dt) {
   clock += dt;
@@ -1497,10 +1494,5 @@ window.demo = {
     return detector;
   },
   fine,
-  face() {
-    model.setIdentity(goal);
-    const v = Float32Array.from(model.neutral, (x, i) => (x + verts.localGoal[i]) * fine.scale);
-    model.setIdentity(shown);
-    return v;
-  },
+  face: goalFace,
 };
