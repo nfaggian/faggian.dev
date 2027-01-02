@@ -64,7 +64,7 @@ projects:
       - step: spec
         text: "The brief was short: a 3D face from a webcam, built on my PhD research. The method was already written down, equations included, in a paper from 2008."
       - step: check
-        text: "The first tests were on made-up people, and looked better than they should have. On photos of ten scanned people who weren't used for tuning, the version I tested was 1.03 mm from the scans on average with up to 24 photos each, and the average face was 1.62 mm."
+        text: "The first tests were on made-up people, and looked better than they should have. On photos of ten scanned people who weren't used for tuning, an earlier version was 1.03 mm from the scans on average with up to 24 photos each, and the average face was 1.62 mm. The version on the page now is 0.87 mm off with 8 photos, but that's on the ten people I tuned it on."
     note: "The landmark detector and the face model are modern and come from Google and the University of Southern California. The demo page says which parts are which."
     links:
       - label: Try it
@@ -72,7 +72,7 @@ projects:
       - label: Paper
         url: /building/face/paper/
       - label: Code
-        url: https://github.com/nfaggian/faggian.dev/tree/main/building/face
+        url: https://github.com/nfaggian/face.faggian.dev
       - label: Thesis
         url: https://bridges.monash.edu/articles/thesis/Morphable_human_face_modelling/14965509
 
